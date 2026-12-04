@@ -71,7 +71,7 @@ namespace LevelTap
 		uint32_t version;
 		uint32_t slotCount;
 		uint32_t slotSize;
-		Slot slots[kSlotCount];
+		Slot slotArray[kSlotCount]; // not "slots": that is a Qt keyword macro
 	};
 
 	// Normalized (full path, lower case) hash of a plugin path. Never 0.

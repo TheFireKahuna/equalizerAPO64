@@ -127,21 +127,21 @@ namespace LevelTap
 		// reuse the slot of this plugin, else a free one, else the slot with the oldest key (round-robin by heartbeat)
 		Slot* chosen = nullptr;
 		for (int i = 0; i < kSlotCount && chosen == nullptr; i++)
-			if (region->slots[i].keyHash.load() == key)
-				chosen = &region->slots[i];
+			if (region->slotArray[i].keyHash.load() == key)
+				chosen = &region->slotArray[i];
 		for (int i = 0; i < kSlotCount && chosen == nullptr; i++)
 		{
 			uint64_t expected = 0;
-			if (region->slots[i].keyHash.compare_exchange_strong(expected, key))
-				chosen = &region->slots[i];
+			if (region->slotArray[i].keyHash.compare_exchange_strong(expected, key))
+				chosen = &region->slotArray[i];
 		}
 		if (chosen == nullptr)
 		{
 			int best = 0;
 			for (int i = 1; i < kSlotCount; i++)
-				if (region->slots[i].heartbeat.load() < region->slots[best].heartbeat.load())
+				if (region->slotArray[i].heartbeat.load() < region->slotArray[best].heartbeat.load())
 					best = i;
-			chosen = &region->slots[best];
+			chosen = &region->slotArray[best];
 			chosen->keyHash.store(key);
 		}
 
@@ -331,7 +331,7 @@ namespace LevelTap
 			return -1;
 
 		for (int i = 0; i < kSlotCount; i++)
-			if (region->slots[i].keyHash.load() == key)
+			if (region->slotArray[i].keyHash.load() == key)
 				return i;
 		return -1;
 	}
@@ -342,7 +342,7 @@ namespace LevelTap
 		if (region == nullptr || slotIndex < 0 || slotIndex >= kSlotCount)
 			return false;
 
-		const Slot& s = region->slots[slotIndex];
+		const Slot& s = region->slotArray[slotIndex];
 		snap.valid = true;
 		snap.sampleRate = s.sampleRate.load();
 		snap.channelCount = s.channelCount.load();
@@ -372,7 +372,7 @@ namespace LevelTap
 		if (region == nullptr || slotIndex < 0 || slotIndex >= kSlotCount || count > (unsigned)kScopeColumns)
 			return;
 
-		const Slot& s = region->slots[slotIndex];
+		const Slot& s = region->slotArray[slotIndex];
 		uint32_t w = s.scopeWrite.load(memory_order_acquire);
 		for (unsigned i = 0; i < count; i++)
 		{
@@ -393,7 +393,7 @@ namespace LevelTap
 		if (region == nullptr || slotIndex < 0 || slotIndex >= kSlotCount)
 			return 0;
 
-		const Slot& s = region->slots[slotIndex];
+		const Slot& s = region->slotArray[slotIndex];
 		uint64_t write = s.tapWritePos.load(memory_order_acquire);
 
 		// first call, writer restarted or we are about to be overrun: jump to the present
