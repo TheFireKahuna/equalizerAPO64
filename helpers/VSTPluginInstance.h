@@ -25,6 +25,7 @@
 #include "aeffectx.h"
 
 class VSTPluginLibrary;
+class VST3Host;
 
 class VSTPluginInstance
 {
@@ -33,6 +34,7 @@ public:
 	~VSTPluginInstance();
 
 	bool initialize();
+	bool isVST3() const;
 
 	int numInputs() const;
 	int numOutputs() const;
@@ -70,7 +72,10 @@ public:
 	void onSizeWindow(int w, int h);
 
 private:
+	bool initializeVST3();
+
 	std::shared_ptr<VSTPluginLibrary> library;
+	VST3Host* vst3 = NULL;
 	vst_effect_t* effect = NULL;
 	std::function<void()> automateFunc;
 	std::function<void(int, int)> sizeWindowFunc;

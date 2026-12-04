@@ -24,8 +24,8 @@
 
 using namespace std;
 
-VSTPluginFilter::VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData, std::unordered_map<std::wstring, float> paramMap)
-	: library(library), chunkData(chunkData), paramMap(paramMap)
+VSTPluginFilter::VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData, std::unordered_map<std::wstring, float> paramMap, bool liveMonitor)
+	: library(library), chunkData(chunkData), paramMap(paramMap), liveMonitor(liveMonitor)
 {
 	libPath = library->getLibPath();
 }
@@ -70,6 +70,9 @@ std::vector<std::wstring> VSTPluginFilter::initialize(float sampleRate, unsigned
 	}
 
 	prepareForProcessing(sampleRate, maxFrameCount);
+
+	if (liveMonitor && !skipProcessing)
+		tapWriter.attach(libPath, (unsigned)channelCount, sampleRate);
 
 	// 2 times for input and output
 	emptyChannelCount = 2 * (effectCount * effectChannelCount - channelCount);
@@ -147,6 +150,14 @@ void convertFloatToDouble(double* dest, const float* src, size_t count);
 void convertDoubleToFloat(float* dest, const double* src, size_t count);
 
 void VSTPluginFilter::process(double** output, double** input, unsigned frameCount)
+{
+	processInternal(output, input, frameCount);
+
+	if (liveMonitor)
+		tapWriter.process(input, output, (unsigned)channelCount, frameCount);
+}
+
+void VSTPluginFilter::processInternal(double** output, double** input, unsigned frameCount)
 {
 	if (skipProcessing)
 	{
@@ -297,8 +308,15 @@ std::unordered_map<std::wstring, float> VSTPluginFilter::getParamMap() const
 	return paramMap;
 }
 
+bool VSTPluginFilter::getLiveMonitor() const
+{
+	return liveMonitor;
+}
+
 void VSTPluginFilter::cleanup()
 {
+	tapWriter.detach();
+
 	if (effects != NULL)
 	{
 		for (unsigned i = 0; i < effectCount; i++)

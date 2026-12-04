@@ -122,6 +122,12 @@ SOURCES += main.cpp\
 	../VoicemeeterAPOInfo.cpp \
 	../helpers/AbstractLibrary.cpp \
 	../helpers/VSTPluginLibrary.cpp \
+	../helpers/VST3Host.cpp \
+	../helpers/LevelTap.cpp \
+	ModernTheme.cpp \
+	helpers/LiveAudioFeeder.cpp \
+	widgets/LiveSignalWidgets.cpp \
+	widgets/PluginMonitorPanel.cpp \
 	guis/VSTPluginFilterGUI.cpp \
 	guis/VSTPluginFilterGUIFactory.cpp \
 	guis/VSTPluginFilterGUIDialog.cpp \
@@ -245,6 +251,12 @@ HEADERS  += \
 	../VoicemeeterAPOInfo.h \
 	../helpers/AbstractLibrary.h \
 	../helpers/VSTPluginLibrary.h \
+	../helpers/VST3Host.h \
+	../helpers/LevelTap.h \
+	ModernTheme.h \
+	helpers/LiveAudioFeeder.h \
+	widgets/LiveSignalWidgets.h \
+	widgets/PluginMonitorPanel.h \
 	guis/VSTPluginFilterGUI.h \
 	guis/VSTPluginFilterGUIFactory.h \
 	guis/VSTPluginFilterGUIDialog.h \
@@ -314,7 +326,23 @@ isEmpty(MUPARSERX_LIB) {
 	MUPARSERX_LIB = "F:/Git/amd-fftw/muparserx/build/Release"
 }
 
-INCLUDEPATH += $$PWD/.. $$LIBSNDFILE_INCLUDE $$FFTW_INCLUDE $$MUPARSERX_INCLUDE
+# VST3 SDK (>= 3.7, MIT/GPLv3). Set the VST3_SDK environment variable to its root folder.
+VST3_SDK = $$(VST3_SDK)
+isEmpty(VST3_SDK) {
+	VST3_SDK = "F:/Git/vst3sdk"
+}
+SOURCES += $$VST3_SDK/pluginterfaces/base/conststringtable.cpp \
+	$$VST3_SDK/pluginterfaces/base/coreiids.cpp \
+	$$VST3_SDK/pluginterfaces/base/funknown.cpp \
+	$$VST3_SDK/pluginterfaces/base/ustring.cpp \
+	$$VST3_SDK/public.sdk/source/vst/vstinitiids.cpp
+build_pass:CONFIG(debug, debug|release) {
+	DEFINES += DEVELOPMENT=1
+} else {
+	DEFINES += RELEASE=1
+}
+
+INCLUDEPATH += $$VST3_SDK $$PWD/.. $$LIBSNDFILE_INCLUDE $$FFTW_INCLUDE $$MUPARSERX_INCLUDE
 LIBS += user32.lib advapi32.lib version.lib ole32.lib Shlwapi.lib authz.lib crypt32.lib dbghelp.lib winmm.lib sndfile.lib libfftw3.lib
 
 build_pass:CONFIG(debug, debug|release) {

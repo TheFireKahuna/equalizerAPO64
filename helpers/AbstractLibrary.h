@@ -33,6 +33,8 @@ public:
 
 	int initialize();
 	virtual std::wstring getLibPath() = 0;
+	// path of the actual binary to load (differs from getLibPath() for bundle folders such as *.vst3)
+	virtual std::wstring getLoadPath();
 
 protected:
 	virtual bool loadFunctions() = 0;

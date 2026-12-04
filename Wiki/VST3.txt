@@ -1,0 +1,28 @@
+VST3 support, live monitor and modern UI
+========================================
+
+Build prerequisites
+-------------------
+* VST3 SDK 3.7.x or newer (3.8+ is MIT licensed). Only "pluginterfaces" and
+  public.sdk/source/vst/vstinitiids.cpp are used.
+* Set the environment variable VST3_SDK to the SDK root folder before building
+  (EqualizerAPO.sln / Common.vcxproj and Editor/Editor.pro read it).
+* In CI add a step that clones https://github.com/steinbergmedia/vst3sdk and exports VST3_SDK.
+
+Usage
+-----
+VSTPlugin: Library MyPlugin.vst3 ChunkData "..." LiveMonitor on
+* *.dll files are hosted as VST2, *.vst3 files (or bundle folders) as VST3.
+* VST3 state (component + controller) is stored in ChunkData.
+* A VST3 module exposes its first "Audio Module Class"; the main audio bus is used,
+  one plugin instance per group of channels (same behaviour as VST2).
+
+Live monitor
+------------
+With "LiveMonitor on" the audio engine publishes, per plugin, peak/RMS levels, a waveform
+history and the first two input channels to the shared memory section
+Global\EqualizerAPO.LevelTap.v1 (readable by interactive users, writable by the audio service).
+The editor shows the levels next to the plugin GUI and feeds the signal into its own plugin
+instance so analyzers/meters inside the plugin GUI move.
+Lines without the flag publish nothing. Limitation: two instances of the same plugin file
+share one slot (the most recently loaded one wins).

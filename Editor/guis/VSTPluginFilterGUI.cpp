@@ -29,6 +29,9 @@
 #include "helpers/StringHelper.h"
 #include "Editor/helpers/GUIHelper.h"
 #include "Editor/MainWindow.h"
+#include "Editor/ModernTheme.h"
+#include "Editor/helpers/LiveAudioFeeder.h"
+#include "Editor/widgets/PluginMonitorPanel.h"
 #include "VSTPluginFilterGUIDialog.h"
 #include "VSTPluginFilterGUI.h"
 #include "ui_VSTPluginFilterGUI.h"
@@ -36,12 +39,26 @@
 using namespace std;
 using namespace std::placeholders;
 
-VSTPluginFilterGUI::VSTPluginFilterGUI(std::shared_ptr<VSTPluginLibrary> library, const std::wstring& chunkData, const std::unordered_map<std::wstring, float>& paramMap)
-	: ui(new Ui::VSTPluginFilterGUI), library(library), chunkData(chunkData), paramMap(paramMap)
+VSTPluginFilterGUI::VSTPluginFilterGUI(std::shared_ptr<VSTPluginLibrary> library, const std::wstring& chunkData, const std::unordered_map<std::wstring, float>& paramMap, bool liveMonitor)
+	: ui(new Ui::VSTPluginFilterGUI), library(library), chunkData(chunkData), paramMap(paramMap), liveMonitor(liveMonitor)
 {
 	ui->setupUi(this);
 	ui->frame->setVisible(false);
+	ui->monitorHost->setVisible(false);
 	updatePermissionWarning();
+
+	monitor = new PluginMonitorPanel(ui->monitorHost);
+	ui->monitorHostLayout->addWidget(monitor, 0, Qt::AlignTop);
+	monitor->setLibraryPath(library->getLibPath());
+	monitor->setMonitoringEnabled(liveMonitor);
+
+	feeder = new LiveAudioFeeder(this);
+	feeder->setLibraryPath(library->getLibPath());
+
+	ui->liveMonitorAction->blockSignals(true);
+	ui->liveMonitorAction->setChecked(liveMonitor);
+	ui->liveMonitorAction->blockSignals(false);
+	updateFormatBadge();
 
 	QString absolutePath = QString::fromStdWString(library->getLibPath());
 	QDir pluginsDir(QString::fromStdWString(VSTPluginLibrary::getDefaultPluginPath()));
@@ -52,11 +69,14 @@ VSTPluginFilterGUI::VSTPluginFilterGUI(std::shared_ptr<VSTPluginLibrary> library
 
 	QMenu* menu = new QMenu(ui->optionsButton);
 	menu->addAction(ui->embedAction);
+	menu->addAction(ui->liveMonitorAction);
 	ui->optionsButton->setMenu(menu);
 }
 
 VSTPluginFilterGUI::~VSTPluginFilterGUI()
 {
+	feeder->stop();
+
 	if (effect != NULL)
 	{
 		if (embedded)
@@ -96,6 +116,9 @@ void VSTPluginFilterGUI::store(QString& command, QString& parameters)
 			parameters += " " + name + " " + QString("%1").arg(it.second);
 		}
 	}
+
+	if (liveMonitor)
+		parameters += " LiveMonitor on";
 }
 
 void VSTPluginFilterGUI::loadPreferences(const QVariantMap& prefs)
@@ -123,10 +146,13 @@ void VSTPluginFilterGUI::on_openPanelButton_clicked()
 	{
 		effect->writeToEffect(chunkData, paramMap);
 
-		VSTPluginFilterGUIDialog dialog(this, effect, autoApplyDialog);
+		VSTPluginFilterGUIDialog dialog(this, effect, autoApplyDialog, library->getLibPath(), liveMonitor);
 		connect(dialog.getApplyButton(), SIGNAL(pressed()), SLOT(applyDialog()));
 		connect(dialog.getAutoApplyCheckBox(), SIGNAL(toggled(bool)), SLOT(autoApplyToggled(bool)));
 		connect(QAbstractEventDispatcher::instance(), SIGNAL(aboutToBlock()), SLOT(on_idle()));
+
+		dialogOpen = true;
+		updateLiveFeeding();
 
 		if (dialog.exec() == QDialog::Accepted)
 		{
@@ -134,6 +160,8 @@ void VSTPluginFilterGUI::on_openPanelButton_clicked()
 			updateModel();
 			updatePermissionWarning();
 		}
+		dialogOpen = false;
+		updateLiveFeeding();
 		disconnect(QAbstractEventDispatcher::instance(), SIGNAL(aboutToBlock()), this, SLOT(on_idle()));
 	}
 }
@@ -160,14 +188,14 @@ void VSTPluginFilterGUI::initPlugin()
 	if (library->getLibPath() == L"")
 	{
 		text = tr("No file selected.");
-		color = Qt::red;
+		color = ModernTheme::colors().danger;
 	}
 	else
 	{
 		int result = library->initialize();
 		if (result < 0)
 		{
-			color = Qt::red;
+			color = ModernTheme::colors().danger;
 
 			switch (result)
 			{
@@ -198,7 +226,7 @@ void VSTPluginFilterGUI::initPlugin()
 				effect->setLanguage(QLocale().language() == QLocale::German ? 2 : 1);
 				effect->setAutomateFunc(bind(&VSTPluginFilterGUI::onAutomate, this));
 
-				color = Qt::black;
+				color = ModernTheme::colors().text;
 				text = QString::fromStdWString(effect->getName());
 			}
 			else
@@ -206,7 +234,7 @@ void VSTPluginFilterGUI::initPlugin()
 				delete effect;
 				effect = NULL;
 
-				color = Qt::red;
+				color = ModernTheme::colors().danger;
 				text = tr("Plugin crashed during initialization.");
 			}
 		}
@@ -227,6 +255,7 @@ void VSTPluginFilterGUI::on_pathLineEdit_editingFinished()
 		if (effect != NULL)
 		{
 			oldId = effect->uniqueID();
+			feeder->stop();
 			if (ui->embedAction->isChecked())
 				on_embedAction_toggled(false);
 			delete effect;
@@ -238,6 +267,9 @@ void VSTPluginFilterGUI::on_pathLineEdit_editingFinished()
 		if (path.length() > 0)
 			path = QDir::toNativeSeparators(QFileInfo(pluginsDir, ui->pathLineEdit->text()).absoluteFilePath());
 		library = VSTPluginLibrary::getInstance(path.toStdWString());
+		monitor->setLibraryPath(library->getLibPath());
+		feeder->setLibraryPath(library->getLibPath());
+		updateFormatBadge();
 		initPlugin();
 
 		if (effect == NULL || oldId == 0 || effect->uniqueID() != oldId)
@@ -268,9 +300,9 @@ void VSTPluginFilterGUI::on_selectButton_clicked()
 	if (path.length() > 0)
 		fileInfo.setFile(pluginsDir, path);
 
-	QFileDialog dialog(this, tr("Select VST plugin"), fileInfo.absoluteFilePath(), "*.dll");
+	QFileDialog dialog(this, tr("Select VST plugin"), fileInfo.absoluteFilePath(), "*.dll *.vst3");
 	dialog.setFileMode(QFileDialog::ExistingFile);
-	dialog.setNameFilter(tr("VST plugins (*.dll)"));
+	dialog.setNameFilter(tr("VST plugins (*.dll *.vst3)"));
 	if (path.length() > 0)
 		dialog.selectFile(fileInfo.fileName());
 	if (dialog.exec() == QDialog::Accepted)
@@ -299,6 +331,7 @@ void VSTPluginFilterGUI::on_embedAction_toggled(bool checked)
 	{
 		embedded = enable;
 		ui->frame->setVisible(enable);
+		ui->monitorHost->setVisible(enable);
 		ui->statusLabel->setVisible(!enable);
 
 		if (enable)
@@ -312,11 +345,12 @@ void VSTPluginFilterGUI::on_embedAction_toggled(bool checked)
 			{
 				embedded = false;
 				ui->frame->setVisible(false);
+				ui->monitorHost->setVisible(false);
 				ui->statusLabel->setVisible(true);
 
 				QPalette palette = ui->statusLabel->palette();
-				palette.setColor(QPalette::Active, QPalette::WindowText, Qt::red);
-				palette.setColor(QPalette::Inactive, QPalette::WindowText, Qt::red);
+				palette.setColor(QPalette::Active, QPalette::WindowText, ModernTheme::colors().danger);
+				palette.setColor(QPalette::Inactive, QPalette::WindowText, ModernTheme::colors().danger);
 				ui->statusLabel->setPalette(palette);
 				ui->statusLabel->setText(tr("Plugin crashed when opening panel."));
 			}
@@ -331,7 +365,50 @@ void VSTPluginFilterGUI::on_embedAction_toggled(bool checked)
 
 			disconnect(QAbstractEventDispatcher::instance(), SIGNAL(aboutToBlock()), this, SLOT(on_idle()));
 		}
+
+		updateLiveFeeding();
 	}
+}
+
+void VSTPluginFilterGUI::on_liveMonitorAction_toggled(bool checked)
+{
+	liveMonitor = checked;
+	monitor->setMonitoringEnabled(checked);
+	updateLiveFeeding();
+	// the "LiveMonitor" flag is part of the stored plugin line
+	updateModel();
+}
+
+void VSTPluginFilterGUI::updateLiveFeeding()
+{
+	if (liveMonitor && effect != NULL && (embedded || dialogOpen))
+	{
+		feeder->setLibraryPath(library->getLibPath());
+		feeder->start(effect);
+	}
+	else
+		feeder->stop();
+}
+
+void VSTPluginFilterGUI::updateFormatBadge()
+{
+	QString text = tr("VST");
+	QString tip;
+	if (library->getLibPath() != L"")
+	{
+		if (library->isVST3())
+		{
+			text = "VST3";
+			tip = tr("VST3 plugin");
+		}
+		else
+		{
+			text = "VST2";
+			tip = tr("VST2 plugin");
+		}
+	}
+	ui->formatBadge->setText(text);
+	ui->formatBadge->setToolTip(tip);
 }
 
 void VSTPluginFilterGUI::on_idle()
@@ -362,7 +439,15 @@ void VSTPluginFilterGUI::on_idle()
 
 void VSTPluginFilterGUI::onAutomate()
 {
+	// Called from inside the plugin (VST2 audioMasterAutomate, VST3 endEdit/setDirty).
+	// Reading the state right there re-enters the plugin, so do it from the event loop.
 	if (embedded || autoApplyDialog)
+		QMetaObject::invokeMethod(this, "applyAutomation", Qt::QueuedConnection);
+}
+
+void VSTPluginFilterGUI::applyAutomation()
+{
+	if (effect != NULL && (embedded || autoApplyDialog))
 	{
 		effect->readFromEffect(chunkData, paramMap);
 		updateModel();

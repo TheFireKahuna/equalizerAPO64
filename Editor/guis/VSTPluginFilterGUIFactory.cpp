@@ -46,11 +46,12 @@ IFilterGUI* VSTPluginFilterGUIFactory::createFilterGUI(QString& command, QString
 		if (!filters.empty())
 		{
 			VSTPluginFilter* filter = (VSTPluginFilter*)filters[0];
-			result = new VSTPluginFilterGUI(filter->getLibrary(), filter->getChunkData(), filter->getParamMap());
+			result = new VSTPluginFilterGUI(filter->getLibrary(), filter->getChunkData(), filter->getParamMap(), filter->getLiveMonitor());
 		}
 		else
 		{
-			result = new VSTPluginFilterGUI(VSTPluginLibrary::getInstance(L""), L"", unordered_map<wstring, float>());
+			// new entries start with live monitoring enabled; existing lines without the flag stay off
+			result = new VSTPluginFilterGUI(VSTPluginLibrary::getInstance(L""), L"", unordered_map<wstring, float>(), true);
 		}
 
 		for (IFilter* f : filters)

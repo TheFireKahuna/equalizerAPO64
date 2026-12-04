@@ -128,6 +128,19 @@ jobs:
         token: ${{ secrets.GITHUB_TOKEN }}
         path: deps/tclap
 
+    # VST3 SDK (pluginterfaces + vstinitiids.cpp are compiled into Common.lib and the Editor)
+    - name: Download VST3 SDK
+      uses: actions/checkout@v4
+      with:
+        repository: steinbergmedia/vst3sdk
+        ref: v3.8.0_build_66
+        path: deps/vst3sdk
+        submodules: false
+
+    - name: Set VST3_SDK path
+      shell: pwsh
+      run: echo "VST3_SDK=${{ github.workspace }}\deps\vst3sdk" >> $env:GITHUB_ENV
+
     # Setup dependency structures
     - name: Setup dependency structures
       shell: pwsh

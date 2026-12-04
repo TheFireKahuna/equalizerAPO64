@@ -24,6 +24,9 @@
 #include "Editor/IFilterGUI.h"
 #include "helpers/VSTPluginLibrary.h"
 
+class PluginMonitorPanel;
+class LiveAudioFeeder;
+
 namespace Ui {
 class VSTPluginFilterGUI;
 }
@@ -33,7 +36,7 @@ class VSTPluginFilterGUI : public IFilterGUI
 	Q_OBJECT
 
 public:
-	explicit VSTPluginFilterGUI(std::shared_ptr<VSTPluginLibrary> library, const std::wstring& chunkData, const std::unordered_map<std::wstring, float>& paramMap);
+	explicit VSTPluginFilterGUI(std::shared_ptr<VSTPluginLibrary> library, const std::wstring& chunkData, const std::unordered_map<std::wstring, float>& paramMap, bool liveMonitor = true);
 	~VSTPluginFilterGUI();
 
 	void store(QString& command, QString& parameters) override;
@@ -49,12 +52,16 @@ private slots:
 	void on_pathLineEdit_editingFinished();
 	void on_selectButton_clicked();
 	void on_embedAction_toggled(bool checked);
+	void on_liveMonitorAction_toggled(bool checked);
 	void on_idle();
+	void applyAutomation();
 
 private:
 	void initPlugin();
 	bool embedPlugin();
 	void updatePermissionWarning();
+	void updateFormatBadge();
+	void updateLiveFeeding();
 
 	Ui::VSTPluginFilterGUI* ui;
 	std::shared_ptr<VSTPluginLibrary> library;
@@ -63,5 +70,9 @@ private:
 	std::unordered_map<std::wstring, float> paramMap;
 	bool embedded = false;
 	bool autoApplyDialog = false;
+	bool liveMonitor = true;
+	bool dialogOpen = false;
+	PluginMonitorPanel* monitor = NULL;
+	LiveAudioFeeder* feeder = NULL;
 	QElapsedTimer lastReadTimer;
 };

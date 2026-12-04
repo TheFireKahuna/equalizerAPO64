@@ -21,12 +21,13 @@
 
 #include "IFilter.h"
 #include "helpers/VSTPluginLibrary.h"
+#include "helpers/LevelTap.h"
 
 #pragma AVRT_VTABLES_BEGIN
 class VSTPluginFilter : public IFilter
 {
 public:
-	VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData, std::unordered_map<std::wstring, float> paramMap);
+	VSTPluginFilter(std::shared_ptr<VSTPluginLibrary> library, std::wstring chunkData, std::unordered_map<std::wstring, float> paramMap, bool liveMonitor = false);
 	~VSTPluginFilter();
 
 	bool getInPlace() override {return false;}
@@ -37,9 +38,11 @@ public:
 	std::shared_ptr<VSTPluginLibrary> getLibrary() const;
 	std::wstring getChunkData() const;
 	std::unordered_map<std::wstring, float> getParamMap() const;
+	bool getLiveMonitor() const;
 
 private:
 	void cleanup();
+	void processInternal(double** output, double** input, unsigned frameCount);
 
 	std::shared_ptr<VSTPluginLibrary> library;
 	std::wstring libPath;
@@ -64,6 +67,10 @@ private:
 	unsigned delayBufferLength = 0;
 	double** delayBuffers = NULL;
 	unsigned delayBufferOffset = 0;
+
+	// Live monitoring: levels and input tap for the Configuration Editor (see LevelTap.h)
+	bool liveMonitor = false;
+	LevelTap::LevelTapWriter tapWriter;
 
 	bool skipProcessing = false;
 	bool reportCrash = true;

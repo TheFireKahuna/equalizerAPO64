@@ -24,6 +24,7 @@
 #include <QSettings>
 #include <QStyleHints>
 #include "CustomStyle.h"
+#include "ModernTheme.h"
 #include "MainWindow.h"
 #include "helpers/RegistryHelper.h"
 #include "Editor/helpers/GUIHelper.h"
@@ -45,9 +46,12 @@ int main(int argc, char* argv[])
 	do
 	{
 		QApplication application(argc, argv);
-		if(GUIHelper::isDarkMode())
-			application.setStyle("fusion");
+		// Fusion + our palette/style sheet gives the same flat look in light and dark mode
+		application.setStyle("fusion");
 		application.setStyle(new CustomStyle(application.style()));
+		ModernTheme::apply(application);
+		QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged,
+			&application, [&application](Qt::ColorScheme) { ModernTheme::apply(application); });
 
 		QSettings settings(QString::fromWCharArray(EDITOR_REGPATH), QSettings::NativeFormat);
 

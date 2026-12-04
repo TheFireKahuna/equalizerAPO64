@@ -42,7 +42,7 @@ int AbstractLibrary::initialize()
 {
 	if (module == NULL)
 	{
-		wstring libPath = getLibPath();
+		wstring libPath = getLoadPath();
 		if (GetFileAttributesW(libPath.c_str()) == INVALID_FILE_ATTRIBUTES)
 			return FILE_NOT_FOUND;
 		module = LoadLibraryW(libPath.c_str());
@@ -78,6 +78,11 @@ int AbstractLibrary::initialize()
 	}
 
 	return 0;
+}
+
+wstring AbstractLibrary::getLoadPath()
+{
+	return getLibPath();
 }
 
 int AbstractLibrary::customInitialize()

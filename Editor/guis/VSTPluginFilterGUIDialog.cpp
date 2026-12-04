@@ -18,13 +18,14 @@
 */
 
 #include <QPushButton>
+#include "Editor/widgets/PluginMonitorPanel.h"
 #include "VSTPluginFilterGUIDialog.h"
 #include "ui_VSTPluginFilterGUIDialog.h"
 
 using namespace std;
 using namespace std::placeholders;
 
-VSTPluginFilterGUIDialog::VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginInstance* effect, bool autoApply)
+VSTPluginFilterGUIDialog::VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginInstance* effect, bool autoApply, const std::wstring& libPath, bool liveMonitor)
 	: QDialog(parent, Qt::WindowCloseButtonHint),
 	ui(new Ui::VSTPluginFilterGUIDialog),
 	effect(effect)
@@ -43,6 +44,13 @@ VSTPluginFilterGUIDialog::VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginIns
 
 	ui->frame->setFixedSize(width, height);
 	effect->setSizeWindowFunc(bind(&VSTPluginFilterGUIDialog::onSizeWindow, this, _1, _2));
+
+	// live input/output meters next to the plugin GUI
+	PluginMonitorPanel* monitor = new PluginMonitorPanel(ui->monitorHost);
+	ui->monitorHostLayout->addWidget(monitor, 0, Qt::AlignTop);
+	monitor->setLibraryPath(libPath);
+	monitor->setMonitoringEnabled(liveMonitor);
+	ui->monitorHost->setVisible(liveMonitor);
 }
 
 VSTPluginFilterGUIDialog::~VSTPluginFilterGUIDialog()

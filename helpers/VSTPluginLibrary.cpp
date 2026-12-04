@@ -63,11 +63,103 @@ std::wstring VSTPluginLibrary::getLibPath()
 	return libPath;
 }
 
+bool VSTPluginLibrary::isVST3Path(const std::wstring& path)
+{
+	size_t dot = path.find_last_of(L'.');
+	if (dot == wstring::npos)
+		return false;
+
+	wstring ext = path.substr(dot);
+	for (wchar_t& c : ext)
+		c = (wchar_t)towlower(c);
+	return ext == L".vst3";
+}
+
+bool VSTPluginLibrary::isVST3() const
+{
+	return isVST3Path(libPath);
+}
+
+std::wstring VSTPluginLibrary::getLoadPath()
+{
+	if (!isVST3())
+		return libPath;
+
+	// A VST3 module is either a plain DLL renamed to .vst3 or a bundle folder
+	// <name>.vst3\Contents\<arch>-win\<name>.vst3
+	DWORD attributes = GetFileAttributesW(libPath.c_str());
+	if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+		return libPath;
+
+#if defined(_M_ARM64)
+	const wchar_t* arch = L"arm64-win";
+#elif defined(_WIN64)
+	const wchar_t* arch = L"x86_64-win";
+#else
+	const wchar_t* arch = L"x86-win";
+#endif
+
+	wstring folder = libPath;
+	while (!folder.empty() && (folder.back() == L'\\' || folder.back() == L'/'))
+		folder.pop_back();
+	size_t slash = folder.find_last_of(L"\\/");
+	wstring name = slash == wstring::npos ? folder : folder.substr(slash + 1);
+
+	return folder + L"\\Contents\\" + arch + L"\\" + name;
+}
+
 bool VSTPluginLibrary::loadFunctions()
 {
+	if (isVST3())
+	{
+		GetPluginFactory = (getPluginFactoryFunc)GetProcAddress(module, "GetPluginFactory");
+		initDll = (initDllFunc)GetProcAddress(module, "InitDll"); // optional
+		exitDll = (exitDllFunc)GetProcAddress(module, "ExitDll"); // optional
+		return GetPluginFactory != NULL;
+	}
+
 	VSTPluginMain = (vstPluginMain)GetProcAddress(module, "VSTPluginMain");
+	if (VSTPluginMain == NULL)
+		VSTPluginMain = (vstPluginMain)GetProcAddress(module, "main"); // legacy VST 2.x entry point
 
 	return VSTPluginMain != NULL;
+}
+
+int VSTPluginLibrary::customInitialize()
+{
+	if (isVST3() && initDll != NULL && !dllInitialized)
+	{
+		bool ok = false;
+		__try
+		{
+			ok = initDll();
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER)
+		{
+			ok = false;
+		}
+
+		if (!ok)
+			return LOADING_FAILED;
+		dllInitialized = true;
+	}
+
+	return 0;
+}
+
+VSTPluginLibrary::~VSTPluginLibrary()
+{
+	if (dllInitialized && exitDll != NULL)
+	{
+		__try
+		{
+			exitDll();
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER)
+		{
+		}
+		dllInitialized = false;
+	}
 }
 
 VSTPluginLibrary::VSTPluginLibrary(const wstring& libPath)

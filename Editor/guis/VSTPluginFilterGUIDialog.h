@@ -21,6 +21,7 @@
 
 #include <QDialog>
 #include <QCheckBox>
+#include <string>
 #include "helpers/VSTPluginInstance.h"
 
 namespace Ui {
@@ -32,7 +33,7 @@ class VSTPluginFilterGUIDialog : public QDialog
 	Q_OBJECT
 
 public:
-	explicit VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginInstance* effect, bool autoApply);
+	explicit VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginInstance* effect, bool autoApply, const std::wstring& libPath, bool liveMonitor);
 	~VSTPluginFilterGUIDialog();
 
 	QPushButton* getApplyButton();

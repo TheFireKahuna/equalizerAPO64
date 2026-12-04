@@ -33,17 +33,34 @@ public:
 	static std::shared_ptr<VSTPluginLibrary> getInstance(const std::wstring& libPath);
 	static std::wstring getDefaultPluginPath();
 
+	~VSTPluginLibrary();
+
 	std::wstring getLibPath() override;
+	std::wstring getLoadPath() override;
+
+	// true if the file is a VST3 module (*.vst3), false for VST2 (*.dll)
+	bool isVST3() const;
+	static bool isVST3Path(const std::wstring& path);
 
 	typedef vst_effect_t* (* vstPluginMain)(vst_host_callback_t audioMaster);
-	vstPluginMain VSTPluginMain;
+	vstPluginMain VSTPluginMain = NULL;
+
+	// VST3 module entry points (see pluginterfaces/base/ipluginbase.h)
+	typedef void* (* getPluginFactoryFunc)();
+	typedef bool (* initDllFunc)();
+	typedef bool (* exitDllFunc)();
+	getPluginFactoryFunc GetPluginFactory = NULL;
 
 protected:
 	bool loadFunctions() override;
+	int customInitialize() override;
 
 private:
 	VSTPluginLibrary(const std::wstring& libPath);
 	static std::unordered_map<std::wstring, std::weak_ptr<VSTPluginLibrary>> instanceMap;
 	static std::wstring defaultPluginPath;
 	std::wstring libPath;
+	initDllFunc initDll = NULL;
+	exitDllFunc exitDll = NULL;
+	bool dllInitialized = false;
 };

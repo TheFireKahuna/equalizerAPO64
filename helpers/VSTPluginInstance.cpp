@@ -23,6 +23,7 @@
 #include "StringHelper.h"
 #include "../Version.h"
 #include "VSTPluginLibrary.h"
+#include "VST3Host.h"
 #include "VSTPluginInstance.h"
 
 using namespace std;
@@ -135,11 +136,39 @@ VSTPluginInstance::VSTPluginInstance(const std::shared_ptr<VSTPluginLibrary>& li
 
 VSTPluginInstance::~VSTPluginInstance()
 {
+	if (vst3 != NULL)
+	{
+		delete vst3;
+		vst3 = NULL;
+	}
+
 	if (effect != NULL)
 	{
 		effect->control(effect, VST_EFFECT_OPCODE_DESTROY, 0, 0, NULL, 0.0f);
 		effect = NULL;
 	}
+}
+
+bool VSTPluginInstance::isVST3() const
+{
+	return library != NULL && library->isVST3();
+}
+
+bool VSTPluginInstance::initializeVST3()
+{
+	// the editor (process level 1) needs the edit controller for the GUI, the audio engine does not
+	vst3 = new VST3Host(library->GetPluginFactory, processLevel == 1);
+	if (!vst3->initialize())
+	{
+		delete vst3;
+		vst3 = NULL;
+		return false;
+	}
+
+	vst3->setAutomateFunc([this]() { onAutomate(); });
+	vst3->setResizeFunc([this](int w, int h) { onSizeWindow(w, h); });
+	usedChannelCount = max(numInputs(), numOutputs());
+	return true;
 }
 
 bool VSTPluginInstance::initialize()
@@ -148,17 +177,25 @@ bool VSTPluginInstance::initialize()
 
 	__try
 	{
-		effect = library->VSTPluginMain(callback);
-		effect->host_internal = this;
-		if (effect->magic_number == VST_MAGICNUMBER)
+		if (isVST3())
 		{
-			effect->control(effect, VST_EFFECT_OPCODE_INITIALIZE, 0, 0, NULL, 0.0f);
-
-			usedChannelCount = max(numInputs(), numOutputs());
+			// a module without a usable audio class is reported like a crash-free failure
+			result = initializeVST3();
 		}
 		else
 		{
-			effect = NULL;
+			effect = library->VSTPluginMain(callback);
+			effect->host_internal = this;
+			if (effect->magic_number == VST_MAGICNUMBER)
+			{
+				effect->control(effect, VST_EFFECT_OPCODE_INITIALIZE, 0, 0, NULL, 0.0f);
+
+				usedChannelCount = max(numInputs(), numOutputs());
+			}
+			else
+			{
+				effect = NULL;
+			}
 		}
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER)
@@ -171,6 +208,9 @@ bool VSTPluginInstance::initialize()
 
 int VSTPluginInstance::numInputs() const
 {
+	if (vst3 != NULL)
+		return vst3->numInputs();
+
 	if (effect == NULL)
 		return 0;
 
@@ -179,6 +219,9 @@ int VSTPluginInstance::numInputs() const
 
 int VSTPluginInstance::numOutputs() const
 {
+	if (vst3 != NULL)
+		return vst3->numOutputs();
+
 	if (effect == NULL)
 		return 0;
 
@@ -187,6 +230,9 @@ int VSTPluginInstance::numOutputs() const
 
 bool VSTPluginInstance::canReplacing() const
 {
+	if (vst3 != NULL)
+		return true;
+
 	if (effect == NULL)
 		return true;
 
@@ -195,6 +241,9 @@ bool VSTPluginInstance::canReplacing() const
 
 int VSTPluginInstance::uniqueID() const
 {
+	if (vst3 != NULL)
+		return vst3->uniqueId();
+
 	if (effect == NULL)
 		return 0;
 
@@ -203,6 +252,9 @@ int VSTPluginInstance::uniqueID() const
 
 std::wstring VSTPluginInstance::getName() const
 {
+	if (vst3 != NULL)
+		return vst3->name();
+
 	if (effect == NULL)
 		return L"";
 
@@ -236,11 +288,20 @@ int VSTPluginInstance::getProcessLevel() const
 
 bool VSTPluginInstance::canDoubleReplacing() const
 {
+	if (vst3 != NULL)
+		return vst3->canProcessDouble();
+
+	if (effect == NULL)
+		return false;
+
 	return (effect->flags & VST_EFFECT_FLAG_SUPPORTS_DOUBLE) != 0;
 }
 
 int VSTPluginInstance::getInitialDelay() const
 {
+	if (vst3 != NULL)
+		return vst3->latencySamples();
+
 	if (effect == NULL)
 		return 0;
 
@@ -264,6 +325,13 @@ void VSTPluginInstance::setLanguage(int value)
 
 void VSTPluginInstance::prepareForProcessing(float sampleRate, int blockSize)
 {
+	if (vst3 != NULL)
+	{
+		this->sampleRate = sampleRate;
+		vst3->prepare(sampleRate, blockSize);
+		return;
+	}
+
 	if (effect == NULL)
 		return;
 
@@ -274,6 +342,24 @@ void VSTPluginInstance::prepareForProcessing(float sampleRate, int blockSize)
 
 void VSTPluginInstance::writeToEffect(const std::wstring& chunkData, const std::unordered_map<std::wstring, float>& paramMap)
 {
+	if (vst3 != NULL)
+	{
+		// VST3 state is always stored as an opaque base64 blob
+		if (chunkData != L"")
+		{
+			DWORD bufSize = 0;
+			CryptStringToBinaryW(chunkData.c_str(), 0, CRYPT_STRING_BASE64, NULL, &bufSize, NULL, NULL);
+			if (bufSize > 0)
+			{
+				BYTE* buf = new BYTE[bufSize];
+				if (CryptStringToBinaryW(chunkData.c_str(), 0, CRYPT_STRING_BASE64, buf, &bufSize, NULL, NULL) == TRUE)
+					vst3->setState(buf, bufSize);
+				delete[] buf;
+			}
+		}
+		return;
+	}
+
 	if (effect == NULL)
 		return;
 
@@ -306,6 +392,25 @@ void VSTPluginInstance::writeToEffect(const std::wstring& chunkData, const std::
 
 void VSTPluginInstance::readFromEffect(std::wstring& chunkData, std::unordered_map<std::wstring, float>& paramMap) const
 {
+	if (vst3 != NULL)
+	{
+		chunkData = L"";
+		paramMap.clear();
+
+		std::vector<uint8_t> state;
+		vst3->getState(state);
+		if (!state.empty())
+		{
+			DWORD stringLength = 0;
+			CryptBinaryToStringW(state.data(), (DWORD)state.size(), CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, NULL, &stringLength);
+			wchar_t* string = new wchar_t[stringLength];
+			if (CryptBinaryToStringW(state.data(), (DWORD)state.size(), CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, string, &stringLength) == TRUE)
+				chunkData = string;
+			delete[] string;
+		}
+		return;
+	}
+
 	if (effect == NULL)
 		return;
 
@@ -338,6 +443,12 @@ void VSTPluginInstance::readFromEffect(std::wstring& chunkData, std::unordered_m
 
 void VSTPluginInstance::startProcessing()
 {
+	if (vst3 != NULL)
+	{
+		vst3->start();
+		return;
+	}
+
 	if (effect == NULL)
 		return;
 
@@ -347,6 +458,12 @@ void VSTPluginInstance::startProcessing()
 
 void VSTPluginInstance::processReplacing(float** inputArray, float** outputArray, int frameCount)
 {
+	if (vst3 != NULL)
+	{
+		vst3->processFloat(inputArray, outputArray, frameCount);
+		return;
+	}
+
 	if (effect == NULL)
 		return;
 
@@ -355,6 +472,12 @@ void VSTPluginInstance::processReplacing(float** inputArray, float** outputArray
 
 void VSTPluginInstance::processDoubleReplacing(double** inputArray, double** outputArray, int frameCount)
 {
+	if (vst3 != NULL)
+	{
+		vst3->processDouble(inputArray, outputArray, frameCount);
+		return;
+	}
+
 	if (effect == NULL)
 		return;
 
@@ -363,6 +486,12 @@ void VSTPluginInstance::processDoubleReplacing(double** inputArray, double** out
 
 void VSTPluginInstance::process(float** inputArray, float** outputArray, int frameCount)
 {
+	if (vst3 != NULL)
+	{
+		vst3->processFloat(inputArray, outputArray, frameCount);
+		return;
+	}
+
 	if (effect == NULL)
 		return;
 
@@ -371,6 +500,12 @@ void VSTPluginInstance::process(float** inputArray, float** outputArray, int fra
 
 void VSTPluginInstance::stopProcessing()
 {
+	if (vst3 != NULL)
+	{
+		vst3->stop();
+		return;
+	}
+
 	if (effect == NULL)
 		return;
 
@@ -380,6 +515,22 @@ void VSTPluginInstance::stopProcessing()
 
 void VSTPluginInstance::startEditing(HWND hWnd, short* width, short* height)
 {
+	if (vst3 != NULL)
+	{
+		int w = 0, h = 0;
+		if (vst3->openEditor(hWnd, &w, &h))
+		{
+			*width = (short)w;
+			*height = (short)h;
+		}
+		else
+		{
+			*width = 320;
+			*height = 120;
+		}
+		return;
+	}
+
 	if (effect == NULL)
 		return;
 
@@ -394,6 +545,9 @@ void VSTPluginInstance::startEditing(HWND hWnd, short* width, short* height)
 
 void VSTPluginInstance::doIdle()
 {
+	if (vst3 != NULL)
+		return; // VST3 plug-ins drive their own GUI
+
 	if (effect == NULL)
 		return;
 
@@ -402,6 +556,12 @@ void VSTPluginInstance::doIdle()
 
 void VSTPluginInstance::stopEditing()
 {
+	if (vst3 != NULL)
+	{
+		vst3->closeEditor();
+		return;
+	}
+
 	if (effect == NULL)
 		return;
 
