@@ -95,6 +95,15 @@ jobs:
         path: deps/vst3sdk
         submodules: false
 
+    # pluginterfaces / public.sdk / base are git submodules of the SDK repository
+    - name: Fetch VST3 SDK submodules
+      shell: pwsh
+      run: |
+        cd deps/vst3sdk
+        git submodule update --init --depth 1 pluginterfaces public.sdk base
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        if (-not (Test-Path pluginterfaces/base/ftypes.h)) { Write-Error "pluginterfaces missing"; exit 1 }
+
     # ------------------------------------------------------------------
     # Third party libraries, built from the sources in deps/
     # ------------------------------------------------------------------
