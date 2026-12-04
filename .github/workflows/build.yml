@@ -279,8 +279,9 @@ jobs:
           "/p:FFTW_LIB=$env:FFTW_LIB",
           "/p:MUPARSERX_INCLUDE=$env:MUPARSERX_INCLUDE",
           "/p:MUPARSERX_LIB=$env:MUPARSERX_LIB",
-          "/p:TCLAP_ROOT=$env:TCLAP_ROOT",
-          "/p:PlatformToolset=v143"  # Override to VS 2022 toolset for CI (project uses v145/VS 2026)
+          "/p:TCLAP_ROOT=$env:TCLAP_ROOT"
+          # No PlatformToolset override: the projects use v145 (MSVC 14.52, VS 2026), which is the
+          # toolset on the runner that has the ATL libs. Forcing v143 (14.44) had no atls.lib.
         )
 
         $BuildPlatform = "${{ matrix.platform }}"
