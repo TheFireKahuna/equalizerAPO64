@@ -336,6 +336,7 @@ SOURCES += $$VST3_SDK/pluginterfaces/base/conststringtable.cpp \
 	$$VST3_SDK/pluginterfaces/base/coreiids.cpp \
 	$$VST3_SDK/pluginterfaces/base/funknown.cpp \
 	$$VST3_SDK/pluginterfaces/base/ustring.cpp \
+	$$VST3_SDK/public.sdk/source/common/commoniids.cpp \
 	$$VST3_SDK/public.sdk/source/vst/vstinitiids.cpp
 build_pass:CONFIG(debug, debug|release) {
 	DEFINES += DEVELOPMENT=1
