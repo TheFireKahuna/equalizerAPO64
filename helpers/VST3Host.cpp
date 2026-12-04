@@ -512,8 +512,8 @@ struct VST3Host::Impl : public IHostApplication, public IComponentHandler, publi
 	Ref<IComponent> component;
 	Ref<IAudioProcessor> processor;
 	Ref<IEditController> controller;
-	Ref<IConnectionPoint> componentPoint;
-	Ref<IConnectionPoint> controllerPoint;
+	Ref<Steinberg::Vst::IConnectionPoint> componentPoint;
+	Ref<Steinberg::Vst::IConnectionPoint> controllerPoint;
 	Ref<IPlugView> view;
 	bool controllerIsSeparate = false;
 	bool componentInitialized = false;
