@@ -125,21 +125,35 @@ bool VSTPluginLibrary::loadFunctions()
 	return VSTPluginMain != NULL;
 }
 
+// SEH needs functions without objects that require unwinding
+static bool callInitDll(VSTPluginLibrary::initDllFunc func)
+{
+	__try
+	{
+		return func();
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		return false;
+	}
+}
+
+static void callExitDll(VSTPluginLibrary::exitDllFunc func)
+{
+	__try
+	{
+		func();
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+	}
+}
+
 int VSTPluginLibrary::customInitialize()
 {
 	if (isVST3() && initDll != NULL && !dllInitialized)
 	{
-		bool ok = false;
-		__try
-		{
-			ok = initDll();
-		}
-		__except (EXCEPTION_EXECUTE_HANDLER)
-		{
-			ok = false;
-		}
-
-		if (!ok)
+		if (!callInitDll(initDll))
 			return LOADING_FAILED;
 		dllInitialized = true;
 	}
@@ -151,13 +165,7 @@ VSTPluginLibrary::~VSTPluginLibrary()
 {
 	if (dllInitialized && exitDll != NULL)
 	{
-		__try
-		{
-			exitDll();
-		}
-		__except (EXCEPTION_EXECUTE_HANDLER)
-		{
-		}
+		callExitDll(exitDll);
 		dllInitialized = false;
 	}
 }
