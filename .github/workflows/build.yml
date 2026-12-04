@@ -188,6 +188,53 @@ jobs:
         set-env: 'true'
         setup-python: 'false'
 
+    # AudioBaseProcessingObjectV140.lib embeds a /DEFAULTLIB:atls.lib directive, so the ATL
+    # static libs of the *toolset we build with* (v143 = MSVC 14.44) must be installed.
+    # Without this the link step fails with: LNK1104: cannot open file 'atls.lib'
+    - name: Install ATL libraries
+      shell: pwsh
+      run: |
+        $vsInstaller = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+        $vsPath = & "$vsInstaller\vswhere.exe" -latest -products * -property installationPath
+        Write-Host "Visual Studio: $vsPath"
+
+        $arch = if ("${{ matrix.platform }}" -eq "ARM64") { "arm64" } else { "x64" }
+
+        function Find-Atls {
+          Get-ChildItem "$vsPath\VC\Tools\MSVC\*\atlmfc\lib\$arch\atls.lib" -ErrorAction SilentlyContinue |
+            Sort-Object FullName
+        }
+
+        if (-not (Find-Atls)) {
+          # Component ids: ATL for the VS 2022 (v143, 14.44) toolset, and for the latest toolset.
+          # ARM64 libs are separate components. Installed one by one so an id unknown to this
+          # VS version does not abort the others.
+          $components = @(
+            "Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL",
+            "Microsoft.VisualStudio.Component.VC.ATL"
+          )
+          if ($arch -eq "arm64") {
+            $components += @(
+              "Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL.ARM64",
+              "Microsoft.VisualStudio.Component.VC.ATL.ARM64"
+            )
+          }
+          foreach ($c in $components) {
+            Write-Host "Installing $c ..."
+            $p = Start-Process -FilePath "$vsInstaller\setup.exe" -Wait -PassThru -NoNewWindow `
+              -ArgumentList "modify --installPath `"$vsPath`" --add $c --quiet --norestart --noUpdateInstaller"
+            Write-Host "  exit code: $($p.ExitCode)"
+          }
+        }
+
+        $atls = Find-Atls
+        if (-not $atls) { Write-Error "atls.lib ($arch) still not found under $vsPath"; exit 1 }
+        $atls | ForEach-Object { Write-Host "Found: $($_.FullName)" }
+
+        # Make every ATL lib dir visible to the linker in the following steps
+        $dirs = ($atls | ForEach-Object { $_.DirectoryName }) -join ";"
+        echo "ATL_LIB_DIRS=$dirs" >> $env:GITHUB_ENV
+
     # Build the solution (excluding Qt VS Tools projects which will be built separately)
     - name: Build solution
       shell: pwsh
@@ -211,6 +258,8 @@ jobs:
           "$env:MUPARSERX_LIB",
           "$env:FFTW_LIB"
         )
+        # ATL static libs (atls.lib is a default-lib of AudioBaseProcessingObjectV140.lib)
+        if ($env:ATL_LIB_DIRS) { $libPaths += ($env:ATL_LIB_DIRS -split ";") }
         if ($env:LIB) {
           $env:LIB = ($libPaths + $env:LIB) -join ";"
         } else {
