@@ -370,14 +370,14 @@ jobs:
           Set-Location $buildDir
 
 
-          & $lreleasePath ..\$projectPath
+          & $lreleasePath ..\$projectPath | Out-Host
           # Remove /arch:AVX2 from .pro file and replace with our SIMD variant
           # This is done by removing the hardcoded /arch flag and adding our SIMD variant (if specified)
           if ($BuildPlatform -eq "x64") {
-            & $qmakePath ..\$projectPath -r "CONFIG+=release" "QMAKE_CXXFLAGS-=/arch:AVX2" "QMAKE_CXXFLAGS+=$simdFlags"
+            & $qmakePath ..\$projectPath -r "CONFIG+=release" "QMAKE_CXXFLAGS-=/arch:AVX2" "QMAKE_CXXFLAGS+=$simdFlags" | Out-Host
           }
           else {
-            & $qmakePath ..\$projectPath -r "CONFIG+=release"
+            & $qmakePath ..\$projectPath -r "CONFIG+=release" | Out-Host
           }
           if ($LASTEXITCODE -ne 0) {
             Write-Warning "$projectName qmake failed"
@@ -385,7 +385,7 @@ jobs:
             return $false
           }
 
-          & $buildTool
+          & $buildTool | Out-Host
           if ($LASTEXITCODE -ne 0) {
             Write-Warning "$projectName build failed"
             Set-Location ..
@@ -397,7 +397,7 @@ jobs:
           $exePath = "release\$projectName.exe"
           if (Test-Path $exePath) {
             Write-Host "Running: $windeployqtPath $exePath --release --no-opengl-sw"
-            & $windeployqtPath $exePath --release --no-opengl-sw
+            & $windeployqtPath $exePath --release --no-opengl-sw | Out-Host
             if ($LASTEXITCODE -ne 0) {
               Write-Error "windeployqt failed for $projectName (exit code: $LASTEXITCODE)"
               Set-Location ..
@@ -433,9 +433,9 @@ jobs:
         }
 
         # Build all Qt projects
-        $editorSuccess = Build-QtProject "Editor" "Editor\Editor.pro"
-        $deviceSelectorSuccess = Build-QtProject "DeviceSelector" "DeviceSelector\DeviceSelector.pro"
-        $updateCheckerSuccess = Build-QtProject "UpdateChecker" "UpdateChecker\UpdateChecker.pro"
+        $editorSuccess = @(Build-QtProject "Editor" "Editor\Editor.pro")[-1]
+        $deviceSelectorSuccess = @(Build-QtProject "DeviceSelector" "DeviceSelector\DeviceSelector.pro")[-1]
+        $updateCheckerSuccess = @(Build-QtProject "UpdateChecker" "UpdateChecker\UpdateChecker.pro")[-1]
 
         # Check if any builds failed
         if (-not $editorSuccess) {
@@ -555,7 +555,7 @@ jobs:
   create-installer:
     needs: build
     runs-on: windows-2025
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     strategy:
       matrix:
         include:
