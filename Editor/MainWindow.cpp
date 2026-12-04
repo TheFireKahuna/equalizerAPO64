@@ -185,15 +185,6 @@ void MainWindow::doChecks()
 		}
 	}
 
-	if (defaultOutputDevice != NULL && !defaultOutputDevice->isInstalled())
-	{
-		if (QMessageBox::warning(this, tr("APO not installed to device"), tr("Equalizer APO has not been installed to the selected device.\nDo you want to run the Device Selector application to fix the problem?"), QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes)
-		{
-			runDeviceSelector();
-			return;
-		}
-	}
-
 	AbstractAPOInfo* disabledApoInfo = NULL;
 	for (shared_ptr<AbstractAPOInfo>& apoInfo : outputDevices)
 	{
