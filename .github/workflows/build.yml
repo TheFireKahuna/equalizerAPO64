@@ -32,37 +32,37 @@ jobs:
           - name: windows-x64-avx2
             os: windows-2025
             platform: x64
+            fftw_flags: -DENABLE_SSE2=ON -DENABLE_AVX=ON -DENABLE_AVX2=ON -DENABLE_AVX512=OFF -DENABLE_AVX10=OFF -DENABLE_NEON=OFF -DENABLE_AMD_OPT=ON
+            mpx_flags: '-DUSE_AVX2=ON'
+            vcpkg_triplet: x64-windows-static-md
             simd_variant: avx2
             arch_flag: AdvancedVectorExtensions2
-            fftw_artifact: fftw-windows-release-x64-avx2
-            muparserx_artifact: muparserx-msvc-release-x64-avx2
-            libsndfile_artifact: libsndfile-x64-avx2
             msvcdevplatform: x64
           - name: windows-x64-avx512
             os: windows-2025
             platform: x64
+            fftw_flags: -DENABLE_SSE2=ON -DENABLE_AVX=ON -DENABLE_AVX2=ON -DENABLE_AVX512=ON -DENABLE_AVX10=OFF -DENABLE_NEON=OFF -DENABLE_AMD_OPT=ON
+            mpx_flags: '-DUSE_AVX512=ON'
+            vcpkg_triplet: x64-windows-static-md
             simd_variant: avx512
             arch_flag: AdvancedVectorExtensions512
-            fftw_artifact: fftw-windows-release-x64-avx512
-            muparserx_artifact: muparserx-msvc-release-x64-avx512
-            libsndfile_artifact: libsndfile-x64-avx512
             msvcdevplatform: x64
           - name: windows-x64-avx10_1
             os: windows-2025
             platform: x64
+            fftw_flags: -DENABLE_SSE2=ON -DENABLE_AVX=ON -DENABLE_AVX2=ON -DENABLE_AVX512=OFF -DENABLE_AVX10=ON -DENABLE_NEON=OFF
+            mpx_flags: '-DUSE_AVX10_1=ON'
+            vcpkg_triplet: x64-windows-static-md
             simd_variant: avx10_1
             arch_flag: AdvancedVectorExtensions101
-            fftw_artifact: fftw-windows-release-x64-avx10
-            muparserx_artifact: muparserx-msvc-release-x64-avx10
-            libsndfile_artifact: libsndfile-x64-avx10
             msvcdevplatform: x64
           - name: windows-arm64
             os: windows-11-arm
             platform: ARM64
+            fftw_flags: -DENABLE_NEON=ON -DENABLE_SSE2=OFF -DENABLE_AVX=OFF -DENABLE_AVX2=OFF -DENABLE_AVX512=OFF -DENABLE_AVX10=OFF
+            mpx_flags: ''
+            vcpkg_triplet: arm64-windows-static-md
             simd_variant: neon
-            fftw_artifact: fftw-windows-release-arm64
-            muparserx_artifact: muparserx-msvc-release-ARM64
-            libsndfile_artifact: libsndfile-arm64
             msvcdevplatform: x86_arm64 
 
     runs-on: ${{ matrix.os }}
@@ -78,49 +78,7 @@ jobs:
     - name: Setup NuGet
       uses: NuGet/setup-nuget@v2
 
-    # Download FFTW from amd-fftw repository artifacts
-    - name: Download FFTW artifacts
-      uses: dawidd6/action-download-artifact@v3
-      with:
-        github_token: ${{ secrets.GITHUB_TOKEN }}
-        workflow: c-cpp.yml
-        repo: TheFireKahuna/amd-fftw
-        name: ${{ matrix.fftw_artifact }}
-        path: ${{ github.workspace }}\deps\fftw
-        check_artifacts: true
-        search_artifacts: true
-        workflow_conclusion: success
-        allow_forks: true
-
-    # Download muParserX from repository artifacts
-    - name: Download muParserX artifacts
-      uses: dawidd6/action-download-artifact@v3
-      with:
-        github_token: ${{ secrets.GITHUB_TOKEN }}
-        workflow: c-cpp.yml
-        repo: TheFireKahuna/muparserx
-        name: ${{ matrix.muparserx_artifact }}
-        path: ${{ github.workspace }}\deps\muparserx
-        check_artifacts: true
-        search_artifacts: true
-        workflow_conclusion: success
-        allow_forks: true
-
-    # Download muParserX from repository artifacts
-    - name: Download libsndfile artifacts
-      uses: dawidd6/action-download-artifact@v3
-      with:
-        github_token: ${{ secrets.GITHUB_TOKEN }}
-        workflow: action.yml
-        repo: TheFireKahuna/libsndfile
-        name: ${{ matrix.libsndfile_artifact }}
-        path: ${{ github.workspace }}\deps\libsndfile
-        check_artifacts: true
-        search_artifacts: true
-        workflow_conclusion: success
-        allow_forks: true
-
-    # Clone tclap repository (header-only library)
+    # Clone tclap (header-only, only used by the Benchmark tool)
     - name: Download TCLAP
       uses: actions/checkout@v4
       with:
@@ -137,98 +95,76 @@ jobs:
         path: deps/vst3sdk
         submodules: false
 
-    - name: Set VST3_SDK path
-      shell: pwsh
-      run: echo "VST3_SDK=${{ github.workspace }}\deps\vst3sdk" >> $env:GITHUB_ENV
-
-    # Setup dependency structures
-    - name: Setup dependency structures
+    # ------------------------------------------------------------------
+    # Third party libraries, built from the sources in deps/
+    # ------------------------------------------------------------------
+    - name: Build FFTW (deps/fftw)
       shell: pwsh
       run: |
-        $depsPath = "${{ github.workspace }}\deps"
-        Write-Host "=== Creating Dependency Structures ==="
+        cd deps/fftw
+        cmake -B build -A ${{ matrix.platform }} `
+          -DCMAKE_BUILD_TYPE=Release `
+          -DBUILD_SHARED_LIBS=ON -DENABLE_SHARED=ON -DENABLE_THREADS=ON -DWITH_COMBINED_THREADS=ON `
+          ${{ matrix.fftw_flags }}
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        cmake --build build --config Release
+        if ($LASTEXITCODE -ne 0) { exit 1 }
 
-        # Check FFTW structure
-        Write-Host "`nFFTW structure:"
-        if (Test-Path "$depsPath\fftw") {
-          Get-ChildItem "$depsPath\fftw" -Recurse | Select-Object FullName
-        } else {
-          Write-Warning "FFTW directory not found"
+    - name: Build muParserX (deps/muparserx)
+      shell: pwsh
+      run: |
+        cd deps/muparserx
+        cmake -S . -B build -A ${{ matrix.platform }} -DUSE_WIDE_STRING=ON -DBUILD_EXAMPLES=OFF `
+          -DCMAKE_BUILD_TYPE=Release ${{ matrix.mpx_flags }}
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        cmake --build build --config Release
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+
+    - name: Prepare vcpkg
+      shell: pwsh
+      run: |
+        $root = $env:VCPKG_INSTALLATION_ROOT
+        if (-not $root -or -not (Test-Path "$root\vcpkg.exe")) {
+          $root = "${{ github.workspace }}\deps\vcpkg"
+          git clone --depth 1 https://github.com/microsoft/vcpkg $root
+          & "$root\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { exit 1 }
         }
+        echo "VCPKG_ROOT_DIR=$root" >> $env:GITHUB_ENV
 
-        # Check muParserX structure
-        Write-Host "`nmuParserX structure:"
-        if (Test-Path "$depsPath\muparserx") {
-          Get-ChildItem "$depsPath\muparserx" -Recurse | Select-Object FullName
-        } else {
-          Write-Warning "muParserX directory not found"
+    # FLAC/Vorbis/Opus come from vcpkg (static, dynamic CRT) so that sndfile.dll is self-contained
+    - name: Build libsndfile (deps/libsndfile)
+      shell: pwsh
+      run: |
+        cd deps/libsndfile
+        cmake -B build -A ${{ matrix.platform }} `
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT_DIR/scripts/buildsystems/vcpkg.cmake" `
+          -DVCPKG_TARGET_TRIPLET=${{ matrix.vcpkg_triplet }} `
+          -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON -DVCPKG_MANIFEST_FEATURES=external-libs `
+          -DBUILD_SHARED_LIBS=ON -DBUILD_PROGRAMS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF `
+          -DENABLE_CPACK=OFF -DENABLE_MPEG=OFF -DENABLE_EXTERNAL_LIBS=ON
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        cmake --build build --config Release
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+
+    # Tell the EqualizerAPO projects where everything is
+    - name: Set dependency paths
+      shell: pwsh
+      run: |
+        $d = "${{ github.workspace }}\deps"
+        foreach ($f in @("$d\fftw\build\Release\libfftw3.lib", "$d\muparserx\build\Release\muparserx.lib",
+                         "$d\libsndfile\build\Release\sndfile.lib", "$d\libsndfile\build\Release\sndfile.dll",
+                         "$d\fftw\build\Release\libfftw3.dll", "$d\fftw\build\include\fftw3.h")) {
+          if (-not (Test-Path $f)) { Write-Error "Missing build output: $f"; exit 1 }
         }
-
-        # Check libsndfile structure
-        Write-Host "`nlibsndfile structure:"
-        if (Test-Path "$depsPath\libsndfile") {
-          Get-ChildItem "$depsPath\libsndfile" -Recurse | Select-Object FullName
-        } else {
-          Write-Warning "libsndfile directory not found"
-        }
-
-        # Check TCLAP structure
-        Write-Host "`nTCLAP structure:"
-        if (Test-Path "$depsPath\tclap") {
-          Get-ChildItem "$depsPath\tclap" -Recurse -Depth 1 | Select-Object FullName
-        } else {
-          Write-Warning "TCLAP directory not found"
-        }
-
-        Write-Host "=== Locating dependency files ==="
-
-        # Find actual locations of critical files
-        $fftwHeader = Get-ChildItem -Path "$depsPath\fftw\Include" -Recurse -Filter "fftw3.h" -ErrorAction SilentlyContinue | Select-Object -First 1
-        $fftwLib = Get-ChildItem -Path "$depsPath\fftw\Release" -Recurse -Filter "libfftw3.lib" -ErrorAction SilentlyContinue | Select-Object -First 1
-        $mpxLib = Get-ChildItem -Path "$depsPath\muparserx\build\Release" -Recurse -Filter "muparserx.lib" -ErrorAction SilentlyContinue | Select-Object -First 1
-
-        # Set environment variables pointing to actual locations
-        if ($fftwHeader) {
-          $fftwInclude = $fftwHeader.Directory.FullName
-          echo "FFTW_INCLUDE=$fftwInclude" >> $env:GITHUB_ENV
-          Write-Host "FFTW_INCLUDE=$fftwInclude"
-        } else {
-          Write-Error "fftw3.h not found"
-          exit 1
-        }
-
-        if ($fftwLib) {
-          $fftwLibPath = $fftwLib.Directory.FullName
-          echo "FFTW_LIB=$fftwLibPath" >> $env:GITHUB_ENV
-          Write-Host "FFTW_LIB=$fftwLibPath"
-        } else {
-          Write-Error "libfftw3.lib not found"
-          exit 1
-        }
-
-        if (Test-Path  "$depsPath\muparserx") {
-          echo "MUPARSERX_INCLUDE=$depsPath\muparserx\parser" >> $env:GITHUB_ENV
-          Write-Host "MUPARSERX_INCLUDE=$depsPath\muparserx\parser"
-        } else {
-          Write-Error "muparserx folder not found"
-          exit 1
-        }
-
-        if ($mpxLib) {
-          $mpxLibPath = $mpxLib.Directory.FullName
-          echo "MUPARSERX_LIB=$mpxLibPath" >> $env:GITHUB_ENV
-          Write-Host "MUPARSERX_LIB=$mpxLibPath"
-        } else {
-          Write-Error "muparserx.lib not found"
-          exit 1
-        }
-
-        # Set root paths for libsndfile and tclap (still used by projects)
-        echo "LIBSNDFILE_INCLUDE=$depsPath\libsndfile\include" >> $env:GITHUB_ENV
-        echo "LIBSNDFILE_LIB=$depsPath\libsndfile\build\Release" >> $env:GITHUB_ENV
-        echo "TCLAP_ROOT=$depsPath\tclap" >> $env:GITHUB_ENV
-
-        Write-Host "`nAll dependency paths configured successfully"
+        echo "FFTW_INCLUDE=$d\fftw\build\include" >> $env:GITHUB_ENV
+        echo "FFTW_LIB=$d\fftw\build\Release" >> $env:GITHUB_ENV
+        echo "MUPARSERX_INCLUDE=$d\muparserx\parser" >> $env:GITHUB_ENV
+        echo "MUPARSERX_LIB=$d\muparserx\build\Release" >> $env:GITHUB_ENV
+        echo "LIBSNDFILE_INCLUDE=$d\libsndfile\include" >> $env:GITHUB_ENV
+        echo "LIBSNDFILE_LIB=$d\libsndfile\build\Release" >> $env:GITHUB_ENV
+        echo "TCLAP_ROOT=$d\tclap" >> $env:GITHUB_ENV
+        echo "VST3_SDK=$d\vst3sdk" >> $env:GITHUB_ENV
 
     # Install Qt for Editor, DeviceSelector, and UpdateChecker
     - name: Install Qt
@@ -490,7 +426,7 @@ jobs:
             exit 1
           }
         }
-        Copy-Item ${{ github.workspace }}\deps\fftw\Release\libfftw3.dll -Destination $artifactPath -Force
+        Copy-Item ${{ github.workspace }}\deps\fftw\build\Release\libfftw3.dll -Destination $artifactPath -Force
         Copy-Item ${{ github.workspace }}\deps\libsndfile\build\Release\sndfile.dll -Destination $artifactPath -Force
 
         # Copy Qt applications built with qmake (Editor, DeviceSelector, UpdateChecker)

@@ -42,3 +42,10 @@ Local builds are configured via shared environment variables, directly configura
     <TCLAP_ROOT Condition="'$(TCLAP_ROOT)'==''">F:\Git\tclap</TCLAP_ROOT>
   </PropertyGroup>
 ```
+
+## Building everything from this repository
+
+This repository contains Equalizer APO and the libraries it needs (`deps/fftw` = AMD FFTW,
+`deps/muparserx`, `deps/libsndfile`). Push to GitHub (or run the **Build EqualizerAPO** workflow
+manually) and the workflow builds the libraries from source, then the APO, the Editor and the tools.
+Only `tclap` and the Steinberg VST3 SDK are cloned during the build. No tokens or secrets are needed.
