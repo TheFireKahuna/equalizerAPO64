@@ -491,10 +491,23 @@ struct VST3Host::Impl : public IHostApplication, public IComponentHandler, publi
 	{
 		if (newSize == nullptr)
 			return kInvalidArgument;
+
+		int w = newSize->right - newSize->left;
+		int h = newSize->bottom - newSize->top;
+		if (w <= 0 || h <= 0 || w > 16384 || h > 16384)
+			return kInvalidArgument;
+
+		// Plug-ins often call resizeView() again from inside onSize(); without a guard that recurses until the stack overflows.
+		if (inResize)
+			return kResultTrue;
+		inResize = true;
+
 		if (resizeFunc)
-			resizeFunc(newSize->right - newSize->left, newSize->bottom - newSize->top);
+			resizeFunc(w, h);
 		if (v != nullptr)
 			v->onSize(newSize);
+
+		inResize = false;
 		return kResultTrue;
 	}
 
@@ -547,6 +560,7 @@ struct VST3Host::Impl : public IHostApplication, public IComponentHandler, publi
 
 	std::function<void()> automateFunc;
 	std::function<void(int, int)> resizeFunc;
+	bool inResize = false;
 
 	FUnknown* hostUnknown() { return static_cast<FUnknown*>(static_cast<IHostApplication*>(this)); }
 
@@ -1068,16 +1082,19 @@ bool VST3Host::openEditor(void* hwnd, int* width, int* height)
 	}
 
 	ViewRect rect = {};
+	int w = 400, h = 300;
 	if (impl->view->getSize(&rect) == kResultOk)
 	{
-		*width = rect.right - rect.left;
-		*height = rect.bottom - rect.top;
+		int rw = rect.right - rect.left;
+		int rh = rect.bottom - rect.top;
+		if (rw > 0 && rh > 0 && rw <= 16384 && rh <= 16384)
+		{
+			w = rw;
+			h = rh;
+		}
 	}
-	else
-	{
-		*width = 400;
-		*height = 300;
-	}
+	*width = w;
+	*height = h;
 
 	return true;
 }

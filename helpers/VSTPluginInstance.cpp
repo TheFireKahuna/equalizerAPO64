@@ -24,6 +24,7 @@
 #include "../Version.h"
 #include "VSTPluginLibrary.h"
 #include "VST3Host.h"
+#include "LogHelper.h"
 #include "VSTPluginInstance.h"
 
 using namespace std;
@@ -515,32 +516,43 @@ void VSTPluginInstance::stopProcessing()
 
 void VSTPluginInstance::startEditing(HWND hWnd, short* width, short* height)
 {
-	if (vst3 != NULL)
+	// sane defaults in case the plug-in fails or crashes while opening its GUI
+	*width = 320;
+	*height = 120;
+
+	// Plug-ins may crash while creating their GUI; keep that away from the Editor.
+	// (no objects with destructors in this function)
+	__try
 	{
-		int w = 0, h = 0;
-		if (vst3->openEditor(hWnd, &w, &h))
+		if (vst3 != NULL)
 		{
-			*width = (short)w;
-			*height = (short)h;
+			int w = 0, h = 0;
+			if (vst3->openEditor(hWnd, &w, &h) && w > 0 && h > 0)
+			{
+				*width = (short)w;
+				*height = (short)h;
+			}
+			return;
 		}
-		else
+
+		if (effect == NULL)
+			return;
+
+		vst_rect_t* rect = NULL;
+		effect->control(effect, VST_EFFECT_OPCODE_EDITOR_GET_RECT, 0, 0, &rect, 0.0f);
+		effect->control(effect, VST_EFFECT_OPCODE_EDITOR_OPEN, 0, 0, hWnd, 0.0f);
+		effect->control(effect, VST_EFFECT_OPCODE_EDITOR_GET_RECT, 0, 0, &rect, 0.0f);
+
+		if (rect != NULL)
 		{
-			*width = 320;
-			*height = 120;
+			*width = rect->right - rect->left;
+			*height = rect->bottom - rect->top;
 		}
-		return;
 	}
-
-	if (effect == NULL)
-		return;
-
-	vst_rect_t* rect;
-	effect->control(effect, VST_EFFECT_OPCODE_EDITOR_GET_RECT, 0, 0, &rect, 0.0f);
-	effect->control(effect, VST_EFFECT_OPCODE_EDITOR_OPEN, 0, 0, hWnd, 0.0f);
-	effect->control(effect, VST_EFFECT_OPCODE_EDITOR_GET_RECT, 0, 0, &rect, 0.0f);
-
-	*width = rect->right - rect->left;
-	*height = rect->bottom - rect->top;
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		LogF(L"The VST plugin crashed while opening its panel (exception 0x%08X).", (unsigned)GetExceptionCode());
+	}
 }
 
 void VSTPluginInstance::doIdle()
@@ -551,21 +563,34 @@ void VSTPluginInstance::doIdle()
 	if (effect == NULL)
 		return;
 
-	effect->control(effect, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE, 0, 0, NULL, 0.0f);
+	__try
+	{
+		effect->control(effect, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE, 0, 0, NULL, 0.0f);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+	}
 }
 
 void VSTPluginInstance::stopEditing()
 {
-	if (vst3 != NULL)
+	__try
 	{
-		vst3->closeEditor();
-		return;
+		if (vst3 != NULL)
+		{
+			vst3->closeEditor();
+			return;
+		}
+
+		if (effect == NULL)
+			return;
+
+		effect->control(effect, VST_EFFECT_OPCODE_EDITOR_CLOSE, 0, 0, NULL, 0.0f);
 	}
-
-	if (effect == NULL)
-		return;
-
-	effect->control(effect, VST_EFFECT_OPCODE_EDITOR_CLOSE, 0, 0, NULL, 0.0f);
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		LogF(L"The VST plugin crashed while closing its panel (exception 0x%08X).", (unsigned)GetExceptionCode());
+	}
 }
 
 void VSTPluginInstance::setAutomateFunc(std::function<void()> func)

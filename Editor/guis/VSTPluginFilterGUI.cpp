@@ -470,7 +470,7 @@ bool VSTPluginFilterGUI::embedPlugin()
 		effect->writeToEffect(chunkData, paramMap);
 
 		HWND hwnd = (HWND)ui->frame->winId();
-		short width, height;
+		short width = 320, height = 120;
 
 		effect->startEditing(hwnd, &width, &height);
 
