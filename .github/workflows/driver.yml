@@ -1,0 +1,44 @@
+# Experimental: builds the EapoVad virtual audio driver (fork of SysVAD) with the NuGet based WDK
+# (same approach as microsoft/Windows-driver-samples). Manual start only, so it can not break the main build.
+# The result is UNSIGNED: load it with test-signing mode, see Driver/EapoVad/README.md.
+name: Build driver (experimental)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  driver:
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x64, ARM64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: nuget/setup-nuget@v2
+
+      - name: Restore WDK packages
+        shell: pwsh
+        run: nuget restore Driver/EapoVad/packages.config -PackagesDirectory Driver/EapoVad/packages
+
+      - name: Build EndpointsCommon (static lib)
+        shell: pwsh
+        run: msbuild Driver/EapoVad/EndpointsCommon/EndpointsCommon.vcxproj /p:Configuration=Release /p:Platform=${{ matrix.platform }} /m
+
+      - name: Build EapoVad.sys
+        shell: pwsh
+        run: msbuild Driver/EapoVad/Driver/EapoVad.vcxproj /p:Configuration=Release /p:Platform=${{ matrix.platform }} /m
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EapoVad-${{ matrix.platform }}-unsigned
+          path: |
+            Driver/EapoVad/Driver/**/*.sys
+            Driver/EapoVad/Driver/**/*.inf
+            Driver/EapoVad/Driver/**/*.cat
+            Driver/EapoVad/Driver/**/*.pdb
+          if-no-files-found: warn

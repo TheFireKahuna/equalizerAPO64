@@ -436,6 +436,7 @@ jobs:
         $editorSuccess = @(Build-QtProject "Editor" "Editor\Editor.pro")[-1]
         $deviceSelectorSuccess = @(Build-QtProject "DeviceSelector" "DeviceSelector\DeviceSelector.pro")[-1]
         $updateCheckerSuccess = @(Build-QtProject "UpdateChecker" "UpdateChecker\UpdateChecker.pro")[-1]
+        $mixerSuccess = @(Build-QtProject "Mixer" "Mixer\Mixer.pro")[-1]
 
         # Check if any builds failed
         if (-not $editorSuccess) {
@@ -448,6 +449,10 @@ jobs:
         }
         if (-not $updateCheckerSuccess) {
           Write-Error "UpdateChecker build failed"
+          exit 1
+        }
+        if (-not $mixerSuccess) {
+          Write-Error "Mixer build failed"
           exit 1
         }
 
@@ -489,7 +494,7 @@ jobs:
 
         # Copy Qt applications built with qmake (Editor, DeviceSelector, UpdateChecker)
         # Include all deployed Qt dependencies (DLLs, plugins, etc.)
-        $qtApps = @("Editor", "DeviceSelector", "UpdateChecker")
+        $qtApps = @("Editor", "DeviceSelector", "UpdateChecker", "Mixer")
 
         foreach ($appName in $qtApps) {
             $buildDir = "${{ github.workspace }}\build-$appName-$platform\release"
@@ -609,7 +614,8 @@ jobs:
             "VoicemeeterClient.exe",
             "DeviceSelector.exe",
             "UpdateChecker.exe",
-            "Editor.exe"
+            "Editor.exe",
+            "Mixer.exe"
           )
 
           foreach ($file in $projectBinaries) {

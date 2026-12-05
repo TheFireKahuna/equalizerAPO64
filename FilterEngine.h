@@ -42,6 +42,9 @@ public:
 	~FilterEngine();
 
 	void setPreMix(bool preMix);
+	// Standalone mode (used by the virtual device engine, there is no APO and no registry ConfigPath):
+	// the config file given to initialize() is loaded without the global config path and is watched for changes.
+	void setStandalone(bool standalone) {this->standalone = standalone;}
 	void setDeviceInfo(bool capture, bool postMixInstalled, const std::wstring& deviceName, const std::wstring& connectionName, const std::wstring& deviceGuid, const std::wstring& deviceString);
 	void initialize(float sampleRate, unsigned inputChannelCount, unsigned realChannelCount, unsigned outputChannelCount, unsigned channelMask, unsigned maxFrameCount, const std::wstring& customPath = L"");
 	void loadConfig(const std::wstring& customPath = L"");
@@ -87,6 +90,8 @@ private:
 	std::wstring deviceGuid;
 	std::wstring deviceString;
 	std::wstring configPath;
+	bool standalone = false;
+	std::wstring customConfigPath;
 	float sampleRate;
 	// number of input channels that originally existed before child APO processing
 	unsigned inputChannelCount;

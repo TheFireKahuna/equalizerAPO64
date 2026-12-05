@@ -194,6 +194,7 @@ Section "-Install"
   File "${BINPATH}\UpdateChecker.exe"
   
   File "${BINPATH_EDITOR}\Editor.exe"
+  File "${BINPATH_EDITOR}\Mixer.exe"
   
   File "${LIBPATH}\libfftw3.dll"
   File "${LIBPATH}\sndfile.dll"
@@ -255,6 +256,7 @@ Section "-Install"
   !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
   ;Create shortcuts
   CreateDirectory "$SMPROGRAMS\$StartMenuFolder"
+  CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Equalizer APO Mixer.lnk" "$INSTDIR\Mixer.exe"
   CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Equalizer APO Configuration Editor.lnk" "$INSTDIR\Editor.exe"
   CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Configuration tutorial (online).lnk" "$INSTDIR\Configuration tutorial (online).url"
   CreateShortCut "$SMPROGRAMS\$StartMenuFolder\Configuration reference (online).lnk" "$INSTDIR\Configuration reference (online).url"
@@ -269,11 +271,13 @@ Section "-Install"
   WriteRegDWORD HKLM ${UNINST_REGPATH} "NoModify" 1
   WriteRegDWORD HKLM ${UNINST_REGPATH} "NoRepair" 1
 
-  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Audio" "DisableProtectedAudioDG" 1
+;  The mixer works with virtual devices and never touches the original devices, so the APO is no longer
+  ;  installed to them and the protection of audiodg.exe is left alone:
+  ;WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Audio" "DisableProtectedAudioDG" 1
   ;RegDLL doesn't work for 64 bit dlls
   ExecWait '"$SYSDIR\regsvr32.exe" /s "$INSTDIR\EqualizerAPO.dll"'
 
-  ExecWait '"$INSTDIR\DeviceSelector.exe" /i' $0
+  ;ExecWait '"$INSTDIR\DeviceSelector.exe" /i' $0   ; no APO installation on the real devices any more
   
   ${If} ${SectionIsSelected} ${SecCheckForUpdates}
     ExecWait '"$INSTDIR\UpdateChecker.exe" -i'
@@ -342,6 +346,7 @@ Section "-un.Uninstall"
   Delete /REBOOTOK "$INSTDIR\sndfile.dll"
   Delete /REBOOTOK "$INSTDIR\libfftw3.dll"
   Delete "$INSTDIR\Editor.exe"
+  Delete "$INSTDIR\Mixer.exe"
   
   Delete "$INSTDIR\UpdateChecker.exe"
   Delete "$INSTDIR\VoicemeeterClient.exe"
