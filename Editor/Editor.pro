@@ -45,10 +45,12 @@ SOURCES += main.cpp\
 	guis/ChannelFilterGUI.cpp \
 	guis/ChannelFilterGUIFactory.cpp \
 	guis/BiQuadFilterGUI.cpp \
+	guis/IIRFilterGUI.cpp \
 	../filters/BiQuad.cpp \
 	../filters/BiQuadFilter.cpp \
 	../filters/BiQuadFilterFactory.cpp \
 	guis/BiQuadFilterGUIFactory.cpp \
+	guis/IIRFilterGUIFactory.cpp \
 	guis/CopyFilterGUIFactory.cpp \
 	guis/CopyFilterGUI.cpp \
 	guis/CopyFilterGUIConnectionItem.cpp \
@@ -171,10 +173,12 @@ HEADERS  += \
 	guis/ChannelFilterGUI.h \
 	guis/ChannelFilterGUIFactory.h \
 	guis/BiQuadFilterGUI.h \
+	guis/IIRFilterGUI.h \
 	../filters/BiQuad.h \
 	../filters/BiQuadFilter.h \
 	../filters/BiQuadFilterFactory.h \
 	guis/BiQuadFilterGUIFactory.h \
+	guis/IIRFilterGUIFactory.h \
 	guis/CopyFilterGUIFactory.h \
 	guis/CopyFilterGUI.h \
 	guis/CopyFilterGUIConnectionItem.h \
