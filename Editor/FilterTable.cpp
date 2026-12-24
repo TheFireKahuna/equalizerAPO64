@@ -44,6 +44,7 @@
 #include "guis/PreampFilterGUIFactory.h"
 #include "guis/BiQuadFilterGUIFactory.h"
 #include "guis/IIRFilterGUIFactory.h"
+#include "guis/LinkwitzTransformFilterGUIFactory.h"
 #include "guis/CopyFilterGUIFactory.h"
 #include "guis/DelayFilterGUIFactory.h"
 #include "guis/IncludeFilterGUIFactory.h"
@@ -80,6 +81,7 @@ FilterTable::FilterTable(MainWindow* mainWindow, QWidget* parent)
 	factories.append(new PreampFilterGUIFactory);
 	factories.append(new BiQuadFilterGUIFactory);
 	factories.append(new IIRFilterGUIFactory);
+	factories.append(new LinkwitzTransformFilterGUIFactory);
 	factories.append(new DelayFilterGUIFactory);
 	factories.append(new CopyFilterGUIFactory);
 	factories.append(new GraphicEQFilterGUIFactory);

@@ -325,7 +325,9 @@
     <ClInclude Include="filters\GraphicEQFilterFactory.h" />
     <ClInclude Include="filters\IfFilterFactory.h" />
     <ClInclude Include="filters\IIRFilter.h" />
+    <ClInclude Include="filters\LinkwitzTransformFilter.h" />
     <ClInclude Include="filters\IIRFilterFactory.h" />
+    <ClInclude Include="filters\LinkwitzTransformFilterFactory.h" />
     <ClInclude Include="filters\IncludeFilterFactory.h" />
     <ClInclude Include="filters\loudnessCorrection\LoudnessCorrectionFilterFactory.h" />
     <ClInclude Include="filters\loudnessCorrection\LoudnessCorrectionFilter.h" />
@@ -380,7 +382,9 @@
     <ClCompile Include="filters\GraphicEQFilterFactory.cpp" />
     <ClCompile Include="filters\IfFilterFactory.cpp" />
     <ClCompile Include="filters\IIRFilter.cpp" />
+    <ClCompile Include="filters\LinkwitzTransformFilter.cpp" />
     <ClCompile Include="filters\IIRFilterFactory.cpp" />
+    <ClCompile Include="filters\LinkwitzTransformFilterFactory.cpp" />
     <ClCompile Include="filters\IncludeFilterFactory.cpp" />
     <ClCompile Include="filters\loudnessCorrection\LoudnessCorrectionFilterFactory.cpp" />
     <ClCompile Include="filters\loudnessCorrection\LoudnessCorrectionFilter.cpp" />

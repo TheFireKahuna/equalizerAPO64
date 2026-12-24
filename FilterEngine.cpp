@@ -48,6 +48,7 @@
 #include "filters/ChannelFilterFactory.h"
 #include "filters/BiQuadFilterFactory.h"
 #include "filters/IIRFilterFactory.h"
+#include "filters/LinkwitzTransformFilterFactory.h"
 #include "filters/PreampFilterFactory.h"
 #include "filters/DelayFilterFactory.h"
 #include "filters/CopyFilterFactory.h"
@@ -89,6 +90,7 @@ FilterEngine::FilterEngine()
 	factories.push_back(new StageFilterFactory());
 	factories.push_back(new ChannelFilterFactory());
 	factories.push_back(new IIRFilterFactory());
+		factories.push_back(new LinkwitzTransformFilterFactory());
 	factories.push_back(new BiQuadFilterFactory());
 	factories.push_back(new PreampFilterFactory());
 	factories.push_back(new DelayFilterFactory());
