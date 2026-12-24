@@ -194,6 +194,22 @@
     <widget class="QComboBox" name="qComboBox"/>
    </item>
    <item row="0" column="10">
+    <spacer name="horizontalSpacer_4">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <property name="sizeType">
+      <enum>QSizePolicy::Fixed</enum>
+     </property>
+     <property name="sizeHint" stdset="0">
+      <size>
+       <width>10</width>
+       <height>20</height>
+      </size>
+     </property>
+    </spacer>
+   </item>
+   <item row="0" column="11">
     <widget class="QLabel" name="orderLabel">
      <property name="toolTip">
       <string>Filter order (6 dB/oct per order). Orders above 2 are implemented as a cascade of sections with Butterworth Q factors (or the given Q per section). Gain-type filters split their gain between the sections.</string>
@@ -203,7 +219,7 @@
      </property>
     </widget>
    </item>
-   <item row="1" column="10">
+   <item row="1" column="11">
     <widget class="QSpinBox" name="orderSpinBox">
      <property name="toolTip">
       <string>Filter order (6 dB/oct per order). Orders above 2 are implemented as a cascade of sections with Butterworth Q factors (or the given Q per section). Gain-type filters split their gain between the sections.</string>
@@ -218,6 +234,19 @@
       <number>2</number>
      </property>
     </widget>
+   </item>
+   <item row="0" column="12" rowspan="2">
+    <spacer name="horizontalSpacer_5">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <property name="sizeHint" stdset="0">
+      <size>
+       <width>0</width>
+       <height>20</height>
+      </size>
+     </property>
+    </spacer>
    </item>
    <item row="0" column="3">
     <widget class="QComboBox" name="freqComboBox"/>
