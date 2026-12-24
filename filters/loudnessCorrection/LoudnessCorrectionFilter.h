@@ -36,6 +36,16 @@ public:
 		float referenceLevel;
 		float referenceOffset;
 		float attenuation;
+		float lowShelfFreq = 75.0;
+		float lowShelfSlope = 0.52;
+		float lowShelfGainRatio = 0.55;
+		float highShelfFreq = 10000.0;
+		float highShelfSlope = 0.9;
+		float highShelfGainRatio = 0.225;
+		bool subsonicState = false;
+		float subsonicCutoff = 25.0;
+		int subsonicOrder = 2;
+		float subsonicQ = 0.7071f;
 		std::vector<char> serialize()
 		{
 			ParameterArchive archive; // possibility to get string from name of variable: std::string name=NAME(on);
@@ -43,6 +53,16 @@ public:
 			archive.add(referenceLevel, L"ReferenceLevel");
 			archive.add(referenceOffset, L"ReferenceOffset");
 			archive.add(attenuation, L"Attenuation");
+			archive.add(lowShelfFreq, L"LowShelfFreq");
+			archive.add(lowShelfSlope, L"LowShelfSlope");
+			archive.add(lowShelfGainRatio, L"LowShelfGainRatio");
+			archive.add(highShelfFreq, L"HighShelfFreq");
+			archive.add(highShelfSlope, L"HighShelfSlope");
+			archive.add(highShelfGainRatio, L"HighShelfGainRatio");
+			archive.add(subsonicState, L"SubsonicState");
+			archive.add(subsonicCutoff, L"SubsonicCutoff");
+			archive.add(subsonicOrder, L"SubsonicOrder");
+			archive.add(subsonicQ, L"SubsonicQ");
 			return archive.getSerializedParameters();
 		}
 		template<typename T> bool deSerialize(const T& parameters)
@@ -58,6 +78,24 @@ public:
 			{
 				attenuation = 1.0;
 			}
+			// all remaining parameters are optional (defaults preserve the original behavior)
+			int errorOpt = 0;
+			errorOpt += archive.get(lowShelfFreq, std::wregex(L"\\s*LowShelfFreq\\s+([-+0-9]+((\\.|,)[0-9]+)?)"));
+			errorOpt += archive.get(lowShelfSlope, std::wregex(L"\\s*LowShelfSlope\\s+([-+0-9]+((\\.|,)[0-9]+)?)"));
+			errorOpt += archive.get(lowShelfGainRatio, std::wregex(L"\\s*LowShelfGainRatio\\s+([-+0-9]+((\\.|,)[0-9]+)?)"));
+			errorOpt += archive.get(highShelfFreq, std::wregex(L"\\s*HighShelfFreq\\s+([-+0-9]+((\\.|,)[0-9]+)?)"));
+			errorOpt += archive.get(highShelfSlope, std::wregex(L"\\s*HighShelfSlope\\s+([-+0-9]+((\\.|,)[0-9]+)?)"));
+			errorOpt += archive.get(highShelfGainRatio, std::wregex(L"\\s*HighShelfGainRatio\\s+([-+0-9]+((\\.|,)[0-9]+)?)"));
+			errorOpt += archive.get(subsonicState, std::wregex(L"\\s*SubsonicState\\s+(0|1)"));
+			errorOpt += archive.get(subsonicCutoff, std::wregex(L"\\s*SubsonicCutoff\\s+([-+0-9]+((\\.|,)[0-9]+)?)"));
+			errorOpt += archive.get(subsonicOrder, std::wregex(L"\\s*SubsonicOrder\\s+([0-9]+)"));
+			errorOpt += archive.get(subsonicQ, std::wregex(L"\\s*SubsonicQ\\s+([-+0-9]+((\\.|,)[0-9]+)?)"));
+			if (subsonicOrder < 1)
+				subsonicOrder = 1;
+			if (subsonicOrder > 8)
+				subsonicOrder = 8;
+			if (subsonicQ <= 0.0f)
+				subsonicQ = 0.7071f;
 			return error == 0 ? false : true;
 		}
 		FilterParameters()
@@ -92,12 +130,16 @@ private:
 	void* _parameterchangedEvent;
 	CRITICAL_SECTION _parameterUpdateSection;
 
+	bool isSubsonicActive() const;
+
 	FilterParameters _parameters;
 	size_t _channelCount;
 	float _sampleRate;
 	double _attFactor;
 	std::vector<BiQuad> _lowShelfBiquads;
 	std::vector<BiQuad> _highShelfBiquads;
+	// subsonic filter: one cascade of 2nd order high pass sections per channel
+	std::vector<std::vector<BiQuad>> _subsonicBiquads;
 
 	bool _neutral;
 	bool _neutralUpDate;

@@ -243,3 +243,15 @@ paket-files/
 # JetBrains Rider
 .idea/
 *.sln.iml
+# Local build outputs and dependencies (not for VCS)
+build-Editor/
+build-DeviceSelector/
+build-UpdateChecker/
+build-Editor-ARM64/
+build-DeviceSelector-ARM64/
+build-UpdateChecker-ARM64/
+deps/
+lib64/
+aqt.ini
+Setup/*.exe
+*.qm

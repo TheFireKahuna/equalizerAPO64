@@ -45,7 +45,7 @@ void LoudnessCorrectionFilterGUIFactory::initialize(FilterTable* filterTable)
 QList<FilterTemplate> LoudnessCorrectionFilterGUIFactory::createFilterTemplates()
 {
 	QList<FilterTemplate> list;
-	list.append(FilterTemplate(tr("Loudness correction"), "LoudnessCorrection: State 1 ReferenceLevel 0 ReferenceOffset 0 Attenuation 1.0", QStringList(tr("Advanced filters"))));
+	list.append(FilterTemplate(tr("Loudness correction"), "LoudnessCorrection: State 1 ReferenceLevel 0 ReferenceOffset 0 Attenuation 1.0 LowShelfFreq 75.0 LowShelfSlope 0.52 LowShelfGainRatio 0.55 HighShelfFreq 10000 HighShelfSlope 0.9 HighShelfGainRatio 0.225 SubsonicState 0 SubsonicCutoff 25.0 SubsonicOrder 2 SubsonicQ 0.707", QStringList(tr("Advanced filters"))));
 	return list;
 }
 
@@ -58,7 +58,7 @@ IFilterGUI* LoudnessCorrectionFilterGUIFactory::createFilterGUI(QString& command
 		LoudnessCorrectionFilter::FilterParameters params;
 		if (!params.deSerialize(parameters.toStdWString()))
 		{
-			result = new LoudnessCorrectionFilterGUI(params.referenceLevel, params.referenceOffset, params.attenuation);
+			result = new LoudnessCorrectionFilterGUI(params);
 
 			if (timer == NULL)
 			{
