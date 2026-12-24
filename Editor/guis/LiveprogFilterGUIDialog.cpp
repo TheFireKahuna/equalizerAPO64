@@ -18,9 +18,14 @@
 
 #include <QDialogButtonBox>
 #include <QFormLayout>
+#include <QGuiApplication>
 #include <QLabel>
+#include <QScreen>
 #include <QScrollArea>
 #include <QVBoxLayout>
+#include <cmath>
+
+#include "Editor/helpers/GUIHelper.h"
 
 #include "LiveprogFilterGUIDialog.h"
 
@@ -33,7 +38,6 @@ LiveprogFilterGUIDialog::LiveprogFilterGUIDialog(const LiveprogScriptInfo& scrip
 {
 	setWindowTitle(QString::fromStdWString(scriptInfo.name));
 	setModal(true);
-	resize(450, 1);
 
 	QVBoxLayout* layout = new QVBoxLayout(this);
 
@@ -82,7 +86,10 @@ LiveprogFilterGUIDialog::LiveprogFilterGUIDialog(const LiveprogScriptInfo& scrip
 		{
 			QDoubleSpinBox* spinBox = new QDoubleSpinBox(content);
 			spinBox->setRange(parameter.minimum, parameter.maximum);
-			spinBox->setDecimals(6);
+			int decimals = 2;
+			if (parameter.step > 0.0 && parameter.step < 0.1)
+				decimals = qBound(2, (int)ceil(-log10(parameter.step)) + 1, 6);
+			spinBox->setDecimals(decimals);
 			spinBox->setSingleStep(parameter.step > 0.0 ? parameter.step : 0.1);
 			spinBox->setValue(value);
 			formLayout->addRow(label + ":", spinBox);
@@ -98,6 +105,14 @@ LiveprogFilterGUIDialog::LiveprogFilterGUIDialog(const LiveprogScriptInfo& scrip
 	connect(buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
 	connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 	layout->addWidget(buttonBox);
+
+	// auto-size the dialog to fit the content, bounded by the available screen area
+	QRect availableRect = screen() != NULL ? screen()->availableGeometry() : QGuiApplication::primaryScreen()->availableGeometry();
+	QSize contentHint = content->sizeHint();
+	int width = qMax(GUIHelper::scale(450), contentHint.width() + GUIHelper::scale(60));
+	width = qMin(width, availableRect.width() * 3 / 4);
+	int height = qMin(contentHint.height() + GUIHelper::scale(80), availableRect.height() * 4 / 5);
+	resize(qMax(width, GUIHelper::scale(450)), qMax(height, GUIHelper::scale(240)));
 }
 
 vector<pair<wstring, double>> LiveprogFilterGUIDialog::getValues() const
