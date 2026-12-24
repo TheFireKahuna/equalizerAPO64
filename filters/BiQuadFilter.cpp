@@ -23,9 +23,26 @@
 #include <immintrin.h>
 #endif
 
-BiQuadFilter::BiQuadFilter(BiQuad::Type type, double dbGain, double freq, double bandwidthOrQOrS, bool isBandwidthOrS, bool isCornerFreq)
-    : type(type), dbGain(dbGain), freq(freq), bandwidthOrQOrS(bandwidthOrQOrS), isBandwidthOrS(isBandwidthOrS), isCornerFreq(isCornerFreq), channelCount(0)
+#ifndef _USE_MATH_DEFINES
+#define _USE_MATH_DEFINES
+#endif
+#include <cmath>
+
+BiQuadFilter::BiQuadFilter(BiQuad::Type type, double dbGain, double freq, double bandwidthOrQOrS, bool isBandwidthOrS, bool isCornerFreq, unsigned order, bool qGiven)
+    : type(type), dbGain(dbGain), freq(freq), bandwidthOrQOrS(bandwidthOrQOrS), isBandwidthOrS(isBandwidthOrS), isCornerFreq(isCornerFreq), qGiven(qGiven), channelCount(0)
 {
+    if (order < 1)
+        order = 1;
+    else if (order > 16)
+        order = 16;
+    // band-pass and notch are built from 2nd-order sections only, so their order must be even
+    if ((type == BiQuad::BAND_PASS || type == BiQuad::NOTCH) && (order & 1))
+        order &= ~1u;
+    if (order < 2 && (type == BiQuad::BAND_PASS || type == BiQuad::NOTCH))
+        order = 2;
+    this->order = order;
+
+    sectionCount = (order + 1) / 2;
 }
 
 BiQuad::Type BiQuadFilter::getType() const
@@ -58,59 +75,169 @@ bool BiQuadFilter::getIsCornerFreq() const
     return isCornerFreq;
 }
 
+unsigned BiQuadFilter::getOrder() const
+{
+    return order;
+}
+
+// Q factors of the 2nd-order sections of a Butterworth filter of the given order
+// (poles are equally spaced on the unit circle; Q of a conjugate pole pair = -1/(2*cos(theta)))
+static std::vector<double> butterworthSectionQs(unsigned order)
+{
+    std::vector<double> qs;
+    unsigned pairs = order / 2;
+    qs.reserve(pairs);
+    for (unsigned k = 1; k <= pairs; k++)
+    {
+        double theta = M_PI * (2.0 * k + order - 1.0) / (2.0 * order);
+        qs.push_back(-1.0 / (2.0 * cos(theta)));
+    }
+    return qs;
+}
+
+// First-order section (bilinear transform, prewarped at the corner frequency), a0-normalized
+static void firstOrderCoefficients(BiQuad::Type type, double freq, double srate,
+    double& out_b0, double& out_b1, double& out_b2, double& out_a1, double& out_a2)
+{
+    double omega = 2 * M_PI * freq / srate;
+    double t = tan(omega / 2.0);
+    double d = 1.0 + t;
+    out_b2 = 0.0;
+    out_a2 = 0.0;
+    if (type == BiQuad::LOW_PASS)
+    {
+        out_b0 = t / d;
+        out_b1 = t / d;
+        out_a1 = (t - 1.0) / d;
+    }
+    else if (type == BiQuad::HIGH_PASS)
+    {
+        out_b0 = 1.0 / d;
+        out_b1 = -1.0 / d;
+        out_a1 = (t - 1.0) / d;
+    }
+    else // ALL_PASS
+    {
+        out_b0 = (t - 1.0) / d;
+        out_b1 = 1.0;
+        out_a1 = (t - 1.0) / d;
+    }
+}
+
 std::vector<std::wstring> BiQuadFilter::initialize(float sampleRate, unsigned maxFrameCount, std::vector<std::wstring> channelNames)
 {
     this->channelCount = channelNames.size();
 
-    // Resize SoA vectors
-    a0.resize(channelCount); a1.resize(channelCount); a2.resize(channelCount);
-    b1.resize(channelCount); b2.resize(channelCount);
-    x1.assign(channelCount, 0.0); x2.assign(channelCount, 0.0);
-    y1.assign(channelCount, 0.0); y2.assign(channelCount, 0.0);
+    size_t total = (size_t)sectionCount * channelCount;
+    a0.resize(total); a1.resize(total); a2.resize(total);
+    b1.resize(total); b2.resize(total);
+    x1.assign(total, 0.0); x2.assign(total, 0.0);
+    y1.assign(total, 0.0); y2.assign(total, 0.0);
 
-    double biquadFreq = freq;
-    if (isCornerFreq && (type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF))
+    // Per-stage gain for cascaded gain-type filters keeps the total gain at dbGain
+    double stageGain = dbGain;
+    if (sectionCount > 1 && (type == BiQuad::PEAKING || type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF))
+        stageGain = dbGain / sectionCount;
+
+    // Q distribution for multi-section cascades of Q-based filter types
+    std::vector<double> sectionQs;
+    bool useSectionQs = false;
+    if (sectionCount > 1 && (type == BiQuad::LOW_PASS || type == BiQuad::HIGH_PASS || type == BiQuad::BAND_PASS
+        || type == BiQuad::NOTCH || type == BiQuad::ALL_PASS))
     {
-        double s = bandwidthOrQOrS;
-        if (!isBandwidthOrS) // Q
+        if (!isBandwidthOrS)
         {
-            double q = bandwidthOrQOrS;
-            double a = pow(10, dbGain / 40);
-            s = 1.0 / ((1.0 / (q * q) - 2.0) / (a + 1.0 / a) + 1.0);
+            // An explicitly given Q is used for every section; otherwise distribute
+            // Butterworth Q factors so that Fc stays the -3 dB point
+            if (!qGiven)
+            {
+                sectionQs = butterworthSectionQs(order);
+                useSectionQs = true;
+            }
         }
-        double centerFreqFactor = pow(10.0, abs(dbGain) / 80.0 / s);
-        if (type == BiQuad::LOW_SHELF)
-            biquadFreq *= centerFreqFactor;
         else
-            biquadFreq /= centerFreqFactor;
+        {
+            // bandwidth in octaves -> equivalent Q per section
+            double p2n = pow(2.0, bandwidthOrQOrS);
+            sectionQs.assign(order / 2, sqrt(p2n) / (p2n - 1.0));
+            useSectionQs = true;
+        }
     }
 
-    // 1. Create a single master BiQuad to perform the coefficient calculation.
-    BiQuad masterBiquad(type, dbGain, biquadFreq, sampleRate, bandwidthOrQOrS, isBandwidthOrS);
-
-    // 2. Prepare variables to receive the coefficients.
-    double temp_a0;
-    double temp_coeffs[4];
-
-    // 3. Call public method to get the coefficients
-    masterBiquad.getCoefficients(temp_coeffs, temp_a0);
-
-    // 4. Populate our SoA vectors with the coefficients for all channels.
-    // The mapping is based on the original `process` function's variable usage:
-    // result = a0*sample + a[1]*x2 + a[0]*x1 - a[3]*y2 - a[2]*y1;
-    // Textbook: result = b0*sample + b2*x2 + b1*x1 - a2*y2 - a1*y1
-    const double coeff_b1 = temp_coeffs[0];
-    const double coeff_b2 = temp_coeffs[1];
-    const double coeff_a1 = temp_coeffs[2];
-    const double coeff_a2 = temp_coeffs[3];
-
-    for (unsigned i = 0; i < channelCount; ++i)
+    for (unsigned s = 0; s < sectionCount; s++)
     {
-        this->a0[i] = temp_a0;      // Corresponds to b0
-        this->b1[i] = coeff_b1;     // Corresponds to b1
-        this->b2[i] = coeff_b2;     // Corresponds to b2
-        this->a1[i] = coeff_a1;     // Corresponds to a1
-        this->a2[i] = coeff_a2;     // Corresponds to a2
+        size_t base = (size_t)s * channelCount;
+        bool isFirstOrder = (order & 1) && s == 0
+            && (type == BiQuad::LOW_PASS || type == BiQuad::HIGH_PASS || type == BiQuad::ALL_PASS);
+
+        if (isFirstOrder)
+        {
+            double b0, b1c, b2c, a1c, a2c;
+            firstOrderCoefficients(type, freq, sampleRate, b0, b1c, b2c, a1c, a2c);
+            for (unsigned i = 0; i < channelCount; i++)
+            {
+                a0[base + i] = b0;
+                b1[base + i] = b1c;
+                b2[base + i] = b2c;
+                a1[base + i] = a1c;
+                a2[base + i] = a2c;
+            }
+            continue;
+        }
+
+        double biquadFreq = freq;
+        double stageQOrS = bandwidthOrQOrS;
+        bool stageIsBandwidthOrS = isBandwidthOrS;
+
+        if (useSectionQs)
+        {
+            stageQOrS = sectionQs[s - ((order & 1) ? 1 : 0)];
+            stageIsBandwidthOrS = false;
+        }
+
+        if (type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF)
+        {
+            double s = stageQOrS;
+            if (!stageIsBandwidthOrS) // Q
+            {
+                double q = stageQOrS;
+                double a = pow(10, stageGain / 40);
+                s = 1.0 / ((1.0 / (q * q) - 2.0) / (a + 1.0 / a) + 1.0);
+            }
+            double centerFreqFactor = pow(10.0, abs(stageGain) / 80.0 / s);
+            if (type == BiQuad::LOW_SHELF)
+                biquadFreq *= centerFreqFactor;
+            else
+                biquadFreq /= centerFreqFactor;
+        }
+
+        // 1. Create a single master BiQuad to perform the coefficient calculation.
+        BiQuad masterBiquad(type, stageGain, biquadFreq, sampleRate, stageQOrS, stageIsBandwidthOrS);
+
+        // 2. Prepare variables to receive the coefficients.
+        double temp_a0;
+        double temp_coeffs[4];
+
+        // 3. Call public method to get the coefficients
+        masterBiquad.getCoefficients(temp_coeffs, temp_a0);
+
+        // 4. Populate our SoA vectors with the coefficients for all channels.
+        // The mapping is based on the original `process` function's variable usage:
+        // result = a0*sample + a[1]*x2 + a[0]*x1 - a[3]*y2 - a[2]*y1;
+        // Textbook: result = b0*sample + b2*x2 + b1*x1 - a2*y2 - a1*y1
+        const double coeff_b1 = temp_coeffs[0];
+        const double coeff_b2 = temp_coeffs[1];
+        const double coeff_a1 = temp_coeffs[2];
+        const double coeff_a2 = temp_coeffs[3];
+
+        for (unsigned i = 0; i < channelCount; i++)
+        {
+            a0[base + i] = temp_a0;     // Corresponds to b0
+            b1[base + i] = coeff_b1;    // Corresponds to b1
+            b2[base + i] = coeff_b2;    // Corresponds to b2
+            a1[base + i] = coeff_a1;    // Corresponds to a1
+            a2[base + i] = coeff_a2;    // Corresponds to a2
+        }
     }
 
     return channelNames;
@@ -125,62 +252,74 @@ void BiQuadFilter::process(double** output, double** input, unsigned frameCount)
     _mm_setcsr(old_mxcsr | 0x8040);
 #endif
 
-    unsigned processedChannels = 0;
-
-#if defined(__AVX512F__) && !defined(_M_ARM64)
-    const unsigned avx512_width = 8;
-    unsigned num_avx512_chunks = ((unsigned)channelCount - processedChannels) / avx512_width;
-    if (num_avx512_chunks > 0) {
-        process_avx512(output, input, frameCount, processedChannels, num_avx512_chunks * avx512_width);
-        processedChannels += num_avx512_chunks * avx512_width;
-    }
-#endif
-
-#if defined(__AVX2__) && !defined(_M_ARM64)
-    const unsigned avx256_width = 4;
-    unsigned num_avx256_chunks = ((unsigned)channelCount - processedChannels) / avx256_width;
-    if (num_avx256_chunks > 0) {
-        process_avx256(output, input, frameCount, processedChannels, num_avx256_chunks * avx256_width);
-        processedChannels += num_avx256_chunks * avx256_width;
-    }
-#endif
-#if !defined(_M_ARM64)
-
-    const unsigned sse128_width = 2;
-    unsigned num_sse128_chunks = ((unsigned)channelCount - processedChannels) / sse128_width;
-    if (num_sse128_chunks > 0) {
-        process_sse128(output, input, frameCount, processedChannels, num_sse128_chunks * sse128_width);
-        processedChannels += num_sse128_chunks * sse128_width;
-    }
-#endif
-
-    if (processedChannels < (unsigned)channelCount) {
-        process_scalar(output, input, frameCount, processedChannels);
-    }
+    processSections(output, input, frameCount);
 
 #if !defined(_M_ARM64)
     _mm_setcsr(old_mxcsr);
 #endif
 }
 
+void BiQuadFilter::processSections(double** output, double** input, unsigned frameCount)
+{
+    for (unsigned s = 0; s < sectionCount; s++)
+    {
+        size_t base = (size_t)s * channelCount;
+        double** sectionInput = (s == 0) ? input : output;
+
+        unsigned processedChannels = 0;
+
+#if defined(__AVX512F__) && !defined(_M_ARM64)
+        const unsigned avx512_width = 8;
+        unsigned num_avx512_chunks = ((unsigned)channelCount - processedChannels) / avx512_width;
+        if (num_avx512_chunks > 0) {
+            process_avx512(output, sectionInput, frameCount, processedChannels, num_avx512_chunks * avx512_width, base);
+            processedChannels += num_avx512_chunks * avx512_width;
+        }
+#endif
+
+#if defined(__AVX2__) && !defined(_M_ARM64)
+        const unsigned avx256_width = 4;
+        unsigned num_avx256_chunks = ((unsigned)channelCount - processedChannels) / avx256_width;
+        if (num_avx256_chunks > 0) {
+            process_avx256(output, sectionInput, frameCount, processedChannels, num_avx256_chunks * avx256_width, base);
+            processedChannels += num_avx256_chunks * avx256_width;
+        }
+#endif
+#if !defined(_M_ARM64)
+
+        const unsigned sse128_width = 2;
+        unsigned num_sse128_chunks = ((unsigned)channelCount - processedChannels) / sse128_width;
+        if (num_sse128_chunks > 0) {
+            process_sse128(output, sectionInput, frameCount, processedChannels, num_sse128_chunks * sse128_width, base);
+            processedChannels += num_sse128_chunks * sse128_width;
+        }
+#endif
+
+        if (processedChannels < (unsigned)channelCount) {
+            process_scalar(output, sectionInput, frameCount, processedChannels, base);
+        }
+    }
+}
+
 
 #if defined(__AVX512F__) && !defined(_M_ARM64)
 // AVX-512 optimized processing for 8 channels at a time
-void BiQuadFilter::process_avx512(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels)
+void BiQuadFilter::process_avx512(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels, size_t base)
 {
     const unsigned simd_width = 8;
     for (unsigned i = startChannel; i < startChannel + numChannels; i += simd_width)
     {
-        const __m512d _a0 = _mm512_loadu_pd(&a0[i]);
-        const __m512d _b1 = _mm512_loadu_pd(&b1[i]);
-        const __m512d _b2 = _mm512_loadu_pd(&b2[i]);
-        const __m512d _a1 = _mm512_loadu_pd(&a1[i]);
-        const __m512d _a2 = _mm512_loadu_pd(&a2[i]);
+        size_t idx = base + i;
+        const __m512d _a0 = _mm512_loadu_pd(&a0[idx]);
+        const __m512d _b1 = _mm512_loadu_pd(&b1[idx]);
+        const __m512d _b2 = _mm512_loadu_pd(&b2[idx]);
+        const __m512d _a1 = _mm512_loadu_pd(&a1[idx]);
+        const __m512d _a2 = _mm512_loadu_pd(&a2[idx]);
 
-        __m512d _x1 = _mm512_loadu_pd(&x1[i]);
-        __m512d _x2 = _mm512_loadu_pd(&x2[i]);
-        __m512d _y1 = _mm512_loadu_pd(&y1[i]);
-        __m512d _y2 = _mm512_loadu_pd(&y2[i]);
+        __m512d _x1 = _mm512_loadu_pd(&x1[idx]);
+        __m512d _x2 = _mm512_loadu_pd(&x2[idx]);
+        __m512d _y1 = _mm512_loadu_pd(&y1[idx]);
+        __m512d _y2 = _mm512_loadu_pd(&y2[idx]);
 
         for (unsigned j = 0; j < frameCount; ++j)
         {
@@ -201,31 +340,32 @@ void BiQuadFilter::process_avx512(double** output, double** input, unsigned fram
             for (int k = 0; k < 8; ++k) output[i + k][j] = result_array[k];
         }
 
-        _mm512_storeu_pd(&x1[i], _x1);
-        _mm512_storeu_pd(&x2[i], _x2);
-        _mm512_storeu_pd(&y1[i], _y1);
-        _mm512_storeu_pd(&y2[i], _y2);
+        _mm512_storeu_pd(&x1[idx], _x1);
+        _mm512_storeu_pd(&x2[idx], _x2);
+        _mm512_storeu_pd(&y1[idx], _y1);
+        _mm512_storeu_pd(&y2[idx], _y2);
     }
 }
 #endif
 
 #if defined(__AVX2__) && !defined(_M_ARM64)
 // AVX2 optimized processing for 4 channels at a time
-void BiQuadFilter::process_avx256(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels)
+void BiQuadFilter::process_avx256(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels, size_t base)
 {
     const unsigned simd_width = 4;
     for (unsigned i = startChannel; i < startChannel + numChannels; i += simd_width)
     {
-        const __m256d _a0 = _mm256_loadu_pd(&a0[i]);
-        const __m256d _b1 = _mm256_loadu_pd(&b1[i]);
-        const __m256d _b2 = _mm256_loadu_pd(&b2[i]);
-        const __m256d _a1 = _mm256_loadu_pd(&a1[i]);
-        const __m256d _a2 = _mm256_loadu_pd(&a2[i]);
+        size_t idx = base + i;
+        const __m256d _a0 = _mm256_loadu_pd(&a0[idx]);
+        const __m256d _b1 = _mm256_loadu_pd(&b1[idx]);
+        const __m256d _b2 = _mm256_loadu_pd(&b2[idx]);
+        const __m256d _a1 = _mm256_loadu_pd(&a1[idx]);
+        const __m256d _a2 = _mm256_loadu_pd(&a2[idx]);
 
-        __m256d _x1 = _mm256_loadu_pd(&x1[i]);
-        __m256d _x2 = _mm256_loadu_pd(&x2[i]);
-        __m256d _y1 = _mm256_loadu_pd(&y1[i]);
-        __m256d _y2 = _mm256_loadu_pd(&y2[i]);
+        __m256d _x1 = _mm256_loadu_pd(&x1[idx]);
+        __m256d _x2 = _mm256_loadu_pd(&x2[idx]);
+        __m256d _y1 = _mm256_loadu_pd(&y1[idx]);
+        __m256d _y2 = _mm256_loadu_pd(&y2[idx]);
 
         for (unsigned j = 0; j < frameCount; ++j)
         {
@@ -248,31 +388,32 @@ void BiQuadFilter::process_avx256(double** output, double** input, unsigned fram
             output[i + 3][j] = result_array[3];
         }
 
-        _mm256_storeu_pd(&x1[i], _x1);
-        _mm256_storeu_pd(&x2[i], _x2);
-        _mm256_storeu_pd(&y1[i], _y1);
-        _mm256_storeu_pd(&y2[i], _y2);
+        _mm256_storeu_pd(&x1[idx], _x1);
+        _mm256_storeu_pd(&x2[idx], _x2);
+        _mm256_storeu_pd(&y1[idx], _y1);
+        _mm256_storeu_pd(&y2[idx], _y2);
     }
 }
 #endif
 
 #if !defined(_M_ARM64)
 // SSE optimized processing for 2 channels (stereo) at a time
-void BiQuadFilter::process_sse128(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels)
+void BiQuadFilter::process_sse128(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels, size_t base)
 {
     const unsigned simd_width = 2;
     for (unsigned i = startChannel; i < startChannel + numChannels; i += simd_width)
     {
-        const __m128d _a0 = _mm_loadu_pd(&a0[i]);
-        const __m128d _b1 = _mm_loadu_pd(&b1[i]);
-        const __m128d _b2 = _mm_loadu_pd(&b2[i]);
-        const __m128d _a1 = _mm_loadu_pd(&a1[i]);
-        const __m128d _a2 = _mm_loadu_pd(&a2[i]);
+        size_t idx = base + i;
+        const __m128d _a0 = _mm_loadu_pd(&a0[idx]);
+        const __m128d _b1 = _mm_loadu_pd(&b1[idx]);
+        const __m128d _b2 = _mm_loadu_pd(&b2[idx]);
+        const __m128d _a1 = _mm_loadu_pd(&a1[idx]);
+        const __m128d _a2 = _mm_loadu_pd(&a2[idx]);
 
-        __m128d _x1 = _mm_loadu_pd(&x1[i]);
-        __m128d _x2 = _mm_loadu_pd(&x2[i]);
-        __m128d _y1 = _mm_loadu_pd(&y1[i]);
-        __m128d _y2 = _mm_loadu_pd(&y2[i]);
+        __m128d _x1 = _mm_loadu_pd(&x1[idx]);
+        __m128d _x2 = _mm_loadu_pd(&x2[idx]);
+        __m128d _y1 = _mm_loadu_pd(&y1[idx]);
+        __m128d _y2 = _mm_loadu_pd(&y2[idx]);
 
         for (unsigned j = 0; j < frameCount; ++j)
         {
@@ -304,24 +445,25 @@ void BiQuadFilter::process_sse128(double** output, double** input, unsigned fram
             output[i + 0][j] = result_array[0];
             output[i + 1][j] = result_array[1];
         }
-        _mm_storeu_pd(&x1[i], _x1);
-        _mm_storeu_pd(&x2[i], _x2);
-        _mm_storeu_pd(&y1[i], _y1);
-        _mm_storeu_pd(&y2[i], _y2);
+        _mm_storeu_pd(&x1[idx], _x1);
+        _mm_storeu_pd(&x2[idx], _x2);
+        _mm_storeu_pd(&y1[idx], _y1);
+        _mm_storeu_pd(&y2[idx], _y2);
     }
 }
 #endif
 
 
 // Scalar processing for any final leftover channels (e.g., the 7th channel in a 7.1 setup)
-void BiQuadFilter::process_scalar(double** output, double** input, unsigned frameCount, unsigned startChannel)
+void BiQuadFilter::process_scalar(double** output, double** input, unsigned frameCount, unsigned startChannel, size_t base)
 {
     for (unsigned i = startChannel; i < channelCount; ++i)
     {
-        double cur_x1 = x1[i], cur_x2 = x2[i];
-        double cur_y1 = y1[i], cur_y2 = y2[i];
-        const double c_a0 = a0[i], c_b1 = b1[i], c_b2 = b2[i];
-        const double c_a1 = a1[i], c_a2 = a2[i];
+        size_t idx = base + i;
+        double cur_x1 = x1[idx], cur_x2 = x2[idx];
+        double cur_y1 = y1[idx], cur_y2 = y2[idx];
+        const double c_a0 = a0[idx], c_b1 = b1[idx], c_b2 = b2[idx];
+        const double c_a1 = a1[idx], c_a2 = a2[idx];
         double* inputChannel = input[i];
         double* outputChannel = output[i];
         for (unsigned j = 0; j < frameCount; ++j)
@@ -334,8 +476,8 @@ void BiQuadFilter::process_scalar(double** output, double** input, unsigned fram
             cur_y1 = result;
             outputChannel[j] = result;
         }
-        x1[i] = cur_x1; x2[i] = cur_x2;
-        y1[i] = cur_y1; y2[i] = cur_y2;
+        x1[idx] = cur_x1; x2[idx] = cur_x2;
+        y1[idx] = cur_y1; y2[idx] = cur_y2;
     }
 }
 #pragma AVRT_CODE_END

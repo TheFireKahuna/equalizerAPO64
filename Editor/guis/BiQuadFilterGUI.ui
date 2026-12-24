@@ -193,6 +193,32 @@
    <item row="0" column="9">
     <widget class="QComboBox" name="qComboBox"/>
    </item>
+   <item row="0" column="10">
+    <widget class="QLabel" name="orderLabel">
+     <property name="toolTip">
+      <string>Filter order (6 dB/oct per order). Orders above 2 are implemented as a cascade of sections with Butterworth Q factors (or the given Q per section). Gain-type filters split their gain between the sections.</string>
+     </property>
+     <property name="text">
+      <string>Order:</string>
+     </property>
+    </widget>
+   </item>
+   <item row="1" column="10">
+    <widget class="QSpinBox" name="orderSpinBox">
+     <property name="toolTip">
+      <string>Filter order (6 dB/oct per order). Orders above 2 are implemented as a cascade of sections with Butterworth Q factors (or the given Q per section). Gain-type filters split their gain between the sections.</string>
+     </property>
+     <property name="minimum">
+      <number>1</number>
+     </property>
+     <property name="maximum">
+      <number>16</number>
+     </property>
+     <property name="value">
+      <number>2</number>
+     </property>
+    </widget>
+   </item>
    <item row="0" column="3">
     <widget class="QComboBox" name="freqComboBox"/>
    </item>

@@ -42,6 +42,7 @@ private slots:
 	void on_qSpinBox_valueChanged(double value);
 	void on_gainDial_valueChanged(int value);
 	void on_gainSpinBox_valueChanged(double value);
+	void on_orderSpinBox_valueChanged(int value);
 	void on_typeComboBox_currentIndexChanged(int index);
 	void on_freqComboBox_currentIndexChanged(int index);
 	void on_qComboBox_currentIndexChanged(int index);

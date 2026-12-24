@@ -60,6 +60,8 @@ BiQuadFilterGUI::BiQuadFilterGUI(BiQuadFilter* filter)
 
 	ui->freqSpinBox->setValue(filter->getFreq());
 
+	ui->orderSpinBox->setValue(filter->getOrder());
+
 	if (type == BiQuad::PEAKING)
 		ui->qComboBox->setCurrentIndex(filter->getIsBandwidthOrS() ? 1 : 0);
 	else if (type == BiQuad::LOW_PASS || type == BiQuad::HIGH_PASS || type == BiQuad::BAND_PASS)
@@ -143,6 +145,9 @@ void BiQuadFilterGUI::store(QString& command, QString& parameters)
 		parameters += QString(" Q %1").arg(ui->qSpinBox->value());
 	else if (mode == 'B')
 		parameters += QString(" BW Oct %1").arg(ui->qSpinBox->value());
+
+	if (ui->orderSpinBox->value() != 2)
+		parameters += QString(" Order %1").arg(ui->orderSpinBox->value());
 }
 
 void BiQuadFilterGUI::on_freqDial_valueChanged(int value)
@@ -184,6 +189,11 @@ void BiQuadFilterGUI::on_gainSpinBox_valueChanged(double value)
 	ui->gainDial->setValue(round(value / 0.1));
 	ui->gainDial->blockSignals(previousValue);
 
+	emit updateModel();
+}
+
+void BiQuadFilterGUI::on_orderSpinBox_valueChanged(int value)
+{
 	emit updateModel();
 }
 

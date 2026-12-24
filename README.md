@@ -143,6 +143,8 @@ Sets a (usually negative) gain in dB to prevent clipping when boosting filters. 
 ```
 Filter <n>: ON <Type> Fc <Frequency> Hz Gain <Gain> dB Q <Q>
 Filter <n>: ON <Type> Fc <Frequency> Hz Gain <Gain> dB BW Oct <Bandwidth>
+Filter <n>: ON <Type> Order <n> Fc <Frequency> Hz ...
+Filter <n>: ON <Type> <slope> dB Fc <Frequency> Hz ...      (e.g. "LP 24dB")
 ```
 
 The filter number is optional. Supported types cover the Room EQ Wizard "Generic" and "FBQ2496" text formats:
@@ -159,6 +161,24 @@ The filter number is optional. Supported types cover the Room EQ Wizard "Generic
 | `HS 6dB` / `HS 12dB` | High shelf with corner frequency | X | X | |
 | `NO` | Notch | X | | O |
 | `AP` | All-pass | X | | X |
+
+**Order / slope (this fork).** Every filter type accepts an `Order <n>` parameter (1–16, default 2), and `LP`/`HP`/`BP`/`NO`/`AP` additionally accept a slope in dB/oct as part of the type (`LP 24dB` = order 4, 6 dB per order):
+
+```
+Filter: ON LP Order 4 Fc 100 Hz      # 4th order (24 dB/oct) low-pass
+Filter: ON HP 24dB Fc 30 Hz          # same syntax via slope
+Filter: ON HP Order 3 Fc 30 Hz       # odd orders get a first-order section
+Filter: ON NO Order 8 Fc 60 Hz       # 8th order notch (48 dB/oct)
+Filter: ON BP Order 4 Fc 1000 Hz     # band-pass (even orders)
+Filter: ON LS Order 4 Fc 200 Hz Gain 6 dB   # higher-order shelf, gain split across sections
+Filter: ON LP Order 4 Fc 100 Hz Q 0.8       # explicit Q used for every section
+```
+
+- Orders above 2 are implemented as a cascade of 2nd-order sections (plus a first-order section for odd `LP`/`HP`/`AP` orders).
+- Without an explicit `Q`/`BW`, the sections get **Butterworth Q factors**, keeping `Fc` at the −3 dB point with a maximally flat passband.
+- With an explicit `Q`, every section uses that Q (steeper, but with ripple). `BW Oct` given together with an order is converted to an equivalent per-section Q.
+- For `BP`/`NO` the order is rounded up to the next even number (they are built from 2nd-order sections only).
+- Gain-type filters (`PK`/`LS`/`HS`) split their gain evenly between the sections, so a 4th-order shelf with `Gain 6 dB` still has a 6 dB shelf.
 
 Example:
 
