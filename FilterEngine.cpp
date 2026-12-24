@@ -53,6 +53,7 @@
 #include "filters/CopyFilterFactory.h"
 #include "filters/IncludeFilterFactory.h"
 #include "filters/ConvolutionFilterFactory.h"
+#include "filters/liveprog/LiveprogFilterFactory.h"
 #include "filters/GraphicEQFilterFactory.h"
 #include "filters/VSTPluginFilterFactory.h"
 #include "filters/loudnessCorrection/LoudnessCorrectionFilterFactory.h"
@@ -96,6 +97,7 @@ FilterEngine::FilterEngine()
 	factories.push_back(new GraphicEQFilterFactory());
 	factories.push_back(new VSTPluginFilterFactory());
 	factories.push_back(new LoudnessCorrectionFilterFactory());
+	factories.push_back(new LiveprogFilterFactory());
 }
 
 FilterEngine::~FilterEngine()
