@@ -1,42 +1,16 @@
-# EqualizerAPO 64
+# EqualizerAPO64
 
-This repository contains a modified **1.4.2** port of [Equalizer APO](https://sourceforge.net/p/equalizerapo/) Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ a system-wide equalizer for Windows Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ enhanced with **double precision (64-bit) audio processing**, expanded **AVX** support, native **ARM64** builds, a fully automated build pipeline, and several functional additions on top of upstream (most notably an extended **LoudnessCorrection** filter with a configurable **subsonic filter**).
+#### System-wide 64-bit Equalizer APO for Windows — double-precision engine, AVX2/AVX-512, native ARM64 builds, extended LoudnessCorrection with subsonic filter, higher-order IIR filters, Liveprog (EEL scripting) and LinkwitzTransform — with automated build pipeline and NSIS installers for x64 and ARM64
 
-The double-precision effort was inspired by and founded on [chebum/equalizer-apo-64](https://github.com/chebum/equalizer-apo-64), updated and rebuilt here on top of the latest Equalizer APO release.
+[![GitHub release](https://img.shields.io/github/v/release/evoeram/equalizerAPO64?include_prereleases&label=latest%20release)](https://github.com/evoeram/equalizerAPO64/releases) [![Downloads](https://img.shields.io/github/downloads/evoeram/equalizerAPO64/latest/total?label=downloads%20(latest))](https://github.com/evoeram/equalizerAPO64/releases) [![License](https://img.shields.io/github/license/evoeram/equalizerAPO64)](https://github.com/evoeram/equalizerAPO64/blob/master/License.txt) [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20ARM64-blue)](https://github.com/evoeram/equalizerAPO64/releases)
 
----
-
-## Table of contents
-
-- [What is Equalizer APO](#what-is-equalizer-apo)
-- [What this fork adds](#what-this-fork-adds)
-  - [Double-precision engine](#double-precision-engine)
-  - [LoudnessCorrection enhancements](#loudnesscorrection-enhancements)
-  - [Liveprog (EEL scripting)](#liveprog-eel-scripting)
-- [Components](#components)
-- [Installation](#installation)
-- [Configuration reference](#configuration-reference)
-  - [Configuration file format](#configuration-file-format)
-  - [Filtering commands](#filtering-commands)
-  - [Liveprog (EEL scripts)](#liveprog-eel-scripts)
-  - [LinkwitzTransform](#linkwitztransform)
-  - [Control commands](#control-commands)
-  - [LoudnessCorrection](#loudnesscorrection)
-  - [Expressions and functions](#expressions-and-functions)
-- [Configuration Editor](#configuration-editor)
-- [Building from source](#building-from-source)
-  - [Prerequisites](#prerequisites)
-  - [Dependencies](#dependencies)
-  - [Build scripts](#build-scripts)
-  - [NSIS installers](#nsis-installers)
-- [Command-line tools](#command-line-tools)
-- [Credits and license](#credits-and-license)
+[What is Equalizer APO](#what-is-equalizer-apo) • [Overview](#overview) • [Key Features](#key-features) • [LoudnessCorrection](#-loudness-correction-with-subsonic-filter) • [Liveprog](#-liveprog-eel-scripting) • [Components](#components) • [Installation](#installation) • [Configuration Reference](#configuration-reference) • [Editor](#configuration-editor) • [vs Upstream](#differences-from-upstream) • [Building](#building-from-source) • [Credits](#credits)
 
 ---
 
 ## What is Equalizer APO
 
-Equalizer APO is an APO (Audio Processing Object) implemented as an LFX/GFX for Windows' audio engine (and as a Voicemeeter plugin). It sits in the audio pipeline of any playback device and applies a filter chain defined in a plain-text configuration file. Because it works at the system level, it affects **every** application that plays sound through the configured device Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ games, browsers, music players Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ without any per-application setup.
+Equalizer APO is an APO (Audio Processing Object) implemented as an LFX/GFX for Windows' audio engine (and as a Voicemeeter plugin). It sits in the audio pipeline of any playback device and applies a filter chain defined in a plain-text configuration file. Because it works at the system level, it affects **every** application that plays sound through the configured device — games, browsers, music players — without any per-application setup.
 
 Typical use cases:
 
@@ -45,40 +19,84 @@ Typical use cases:
 - Bass management, subsonic protection, channel mixing, time alignment (delays), loudness compensation
 - Convolution with impulse responses (e.g., AutoEQ profiles, Dolby-like virtualization, room IRs)
 
-## What this fork adds
+## Overview
 
-### Double-precision engine
+**EqualizerAPO64** is an enhanced fork of [Equalizer APO](https://sourceforge.net/p/equalizerapo/) **1.4.2** by Jonas Thedering, rebuilt on top of the double-precision port by [chebum/equalizer-apo-64](https://github.com/chebum/equalizer-apo-64) and the AVX/ARM64 work by [TheFireKahuna](https://github.com/TheFireKahuna/equalizerAPO64). It adds multiple major subsystems on top of upstream:
 
-- **64-bit internal processing pipeline** (32-bit floats Р В Р вЂ Р Р†Р вЂљР’В Р Р†Р вЂљРІвЂћСћ 64-bit doubles) for improved fidelity with demanding setups: long convolution chains, complex parametric EQ, overlapping filters
-- **AVX2 & AVX-512** support in Equalizer APO itself and in all dependencies, including FFTW's AVX2/AVX-512 kernels (AOCL-FFTW, optimized for AMD and modern CPUs)
+1. **Double-precision (64-bit) processing engine** — the entire filter chain runs on doubles instead of 32-bit floats, for improved fidelity with demanding setups (long convolution chains, complex parametric EQ, overlapping filters)
+2. **AVX2 & AVX-512** support in Equalizer APO itself and in all dependencies, including FFTW's AVX2/AVX-512 kernels (AOCL-FFTW, optimized for AMD and modern CPUs)
+3. **Native ARM64 build** — fully native start-to-end (including Qt GUIs and all dependencies), plus automated GitHub Actions CI and NSIS installers for x64 and ARM64
+4. **Extended LoudnessCorrection** — every parameter of the compensation curve is configurable, with a tunable subsonic filter
+5. **Higher-order IIR filters** — every filter type accepts `Order 1–16` with Butterworth-cascaded sections and dB/oct slope syntax
+6. **Liveprog (EEL scripting)** — JamesDSP / RootlessJamesDSP `Liveprog` effect scripts run directly inside the APO processing chain
+7. **LinkwitzTransform** — bass extension for closed speakers, as known from miniDSP / SigmaStudio setups
+
+## Key Features
+
+### 🎛️ Double-precision engine
+
+- **64-bit internal processing pipeline** (32-bit floats → 64-bit doubles)
+- **AVX2 & AVX-512** in the engine and all dependencies (AOCL-FFTW kernels)
 - Expanded AVX usage to reduce processing latency; `fp:precise` floating-point math instead of `fp:fast`
 - Compiled end-to-end with **Visual Studio 2022**, latest Windows SDK, shared VC++ runtime DLLs
-- Fully native, **start-to-end ARM64 build** (including Qt GUIs and all dependencies), plus automated GitHub Actions CI and NSIS installers for x64 and ARM64
+- Fully native, **start-to-end ARM64 build** (including Qt GUIs and all dependencies)
 
-### LoudnessCorrection enhancements
+### 🔊 LoudnessCorrection with subsonic filter
 
 The `LoudnessCorrection` filter (contributed by Alexander Walch) applies equal-loudness-style compensation: it boosts bass and treble as the master volume drops below a reference level, with a matching preamp to protect against clipping. In this fork every parameter of the compensation curve is configurable, and a subsonic filter can be enabled:
 
 | Parameter | Default | Description |
 |---|---|---|
 | `LowShelfFreq` | 75 | Low-shelf corner frequency in Hz (was hardcoded 75) |
-| `LowShelfSlope` | 0.52 | Low-shelf slope *S* of the RBJ shelf formula (0.1Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎС™5); higher = sharper corner/resonance |
+| `LowShelfSlope` | 0.52 | Low-shelf slope *S* of the RBJ shelf formula (0.1–5); higher = sharper corner/resonance |
 | `LowShelfGainRatio` | 0.55 | Fraction of the volume deviation (dB) converted to low-shelf gain above the reference level; below it the gain is scaled by `ratio / (1 - ratio)` with a matching negative preamp |
 | `HighShelfFreq` | 10000 | High-shelf corner frequency in Hz (was hardcoded 10000) |
 | `HighShelfSlope` | 0.9 | High-shelf slope *S* |
 | `HighShelfGainRatio` | 0.225 | Fraction of the volume deviation converted to high-shelf gain (gain below the reference level keeps the original 0.175/0.225 relative factor, so the default reproduces the original behavior exactly) |
 | `SubsonicState` | 0 | Enables (1) or disables (0) the subsonic filter |
 | `SubsonicCutoff` | 25 | High-pass cutoff frequency in Hz; 0 also disables the filter |
-| `SubsonicOrder` | 2 | Cascade order Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ each step adds one 12 dB/oct 2nd-order section (1Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎС™8, so up to 48 dB/oct) |
+| `SubsonicOrder` | 2 | Cascade order — each step adds one 12 dB/oct 2nd-order section (1–8, so up to 48 dB/oct) |
 | `SubsonicQ` | 0.7071 | Q factor of each section (0.7071 = Butterworth) |
 
 All new parameters are **optional**. A configuration line written for the original filter behaves exactly as before.
 
-The subsonic filter is intentionally processed even when the shelves are in their "neutral" (bypassed for quality) state Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ an inaudible-correction bypass never bypasses the subsonic filter.
+The subsonic filter is intentionally processed even when the shelves are in their "neutral" (bypassed for quality) state — an inaudible-correction bypass never bypasses the subsonic filter.
 
-### Liveprog (EEL scripting)
+### 🧮 Higher-order IIR filters
 
-A new Liveprog filter runs [EEL2](https://www.codeproject.com/Articles/1073818/EEL2-Nullsoft-Expression-Evaluator-v) scripts (the Liveprog effect format of JamesDSP / [RootlessJamesDSP](https://github.com/thepbone/RootlessJamesDSP)) directly inside the APO processing chain - on x64 and ARM64. Scripts declare their own parameters which can be overridden from config.txt and edited in a dialog in the Configuration Editor. See the [configuration reference](#liveprog-eel-scripts). A LinkwitzTransform filter for extending the bass of a closed speaker was also added (see the [configuration reference](#linkwitztransform)).
+Every filter type accepts an `Order <n>` parameter (1–16, default 2), and `LP`/`HP`/`BP`/`NO`/`AP` additionally accept a slope in dB/oct as part of the type (`LP 24dB` = order 4):
+
+```
+Filter: ON LP Order 4 Fc 100 Hz      # 4th order (24 dB/oct) low-pass
+Filter: ON HP 24dB Fc 30 Hz          # same syntax via slope
+Filter: ON NO Order 8 Fc 60 Hz       # 8th order notch (48 dB/oct)
+Filter: ON LS Order 4 Fc 200 Hz Gain 6 dB   # higher-order shelf
+```
+
+- Orders above 2 are implemented as a cascade of 2nd-order sections (plus a first-order section for odd `LP`/`HP`/`AP` orders)
+- Without an explicit `Q`/`BW`, the sections get **Butterworth Q factors**, keeping `Fc` at the −3 dB point with a maximally flat passband
+- With an explicit `Q`, every section uses that Q (steeper, but with ripple)
+- Gain-type filters (`PK`/`LS`/`HS`) split their gain evenly between the sections, so a 4th-order shelf with `Gain 6 dB` still has a 6 dB shelf
+
+### 📜 Liveprog (EEL scripting)
+
+A new Liveprog filter runs [EEL2](https://www.codeproject.com/Articles/1073818/EEL2-Nullsoft-Expression-Evaluator-v3) scripts (the Liveprog effect format of JamesDSP / [RootlessJamesDSP](https://github.com/thepbone/RootlessJamesDSP)) directly inside the APO processing chain — on x64 and ARM64:
+
+- Scripts declare their own parameters (`key:<default><min,max,step>description`), which can be overridden from `config.txt` and edited in a dialog in the Configuration Editor
+- `@init` / `@sample` sections process audio through the `spl0`, `spl1`, ... variables (one per channel); `srate` contains the sample rate
+- The EEL2 virtual machine is vendored into `filters/liveprog/eel2/` (from the [JamesDSPManager](https://github.com/evoeram/JamesDSPManager) `extensions` branch) — a portable bytecode VM, no external dependency
+- Broken scripts (NaN/inf output) fall back to passing the input through per sample
+
+### 🔗 LinkwitzTransform
+
+A second-order [Linkwitz transform](https://www.linkwitzlab.com/models.htm) (as known from miniDSP / SigmaStudio setups): it equalizes the response of a source system (a driver in its enclosure, characterized by the resonance frequency `f0` and `Q0`) to that of a target system (`fp`, `Qp`), typically to extend the bass response of a closed speaker down to a lower frequency.
+
+```
+# extend a closed box from 53.6 Hz (Qtc 0.754) down to 30 Hz (Qp 0.8), max. boost ~10.1 dB
+LinkwitzTransform: f0 53.6 Q0 0.754 fp 30 Qp 0.8
+```
+
+The coefficients are recomputed for the actual sample rate (bilinear transform with pre-warping at f0), so the response is exact at any rate. The asymptotic boost is 40·log10(f0/fp) dB — watch gain/headroom and driver excursion (combine with a low-cut filter if necessary).
 
 ---
 
@@ -86,10 +104,10 @@ A new Liveprog filter runs [EEL2](https://www.codeproject.com/Articles/1073818/E
 
 | Component | Description |
 |---|---|
-| **EqualizerAPO.dll** | The APO itself Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ the filter engine installed into the Windows audio pipeline (LFX/GFX) |
+| **EqualizerAPO.dll** | The APO itself — the filter engine installed into the Windows audio pipeline (LFX/GFX) |
 | **Editor** | The Configuration Editor: visual filter-chain editor, channel graph, frequency-response analysis panel, parameter GUIs for every filter type |
 | **DeviceSelector** | Device configuration tool: installs/uninstalls the APO on playback/capture devices, switches between LFX/GFX, "Troubleshoot" and "install as SFX/EFX" options |
-| **Benchmark** | Command-line tool that runs the filter engine on a synthetic signal and reports initialization time and CPU load Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ useful for testing configurations without touching the system |
+| **Benchmark** | Command-line tool that runs the filter engine on a synthetic signal and reports initialization time and CPU load — useful for testing configurations without touching the system |
 | **VoicemeeterClient** | Plugin bridge that hosts the Equalizer APO engine inside [Voicemeeter](https://vb-audio.com/Voicemeeter/) |
 | **UpdateChecker** | Checks for new releases from the Editor |
 | **Setup** | NSIS installer sources (x64 and ARM64) |
@@ -114,7 +132,7 @@ Configuration files are plain text, one command per line:
 Command: Parameters
 ```
 
-Lines that do not match any known command Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ including comments starting with `#` Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ are silently ignored, which makes the format robust and allows commented-out sections.
+Lines that do not match any known command — including comments starting with `#` — are silently ignored, which makes the format robust and allows commented-out sections.
 
 ```
 Device: High Definition Audio Device Speakers; Benchmark
@@ -169,38 +187,13 @@ The filter number is optional. Supported types cover the Room EQ Wizard "Generic
 | `NO` | Notch | X | | O |
 | `AP` | All-pass | X | | X |
 
-**Order / slope (this fork).** Every filter type accepts an `Order <n>` parameter (1Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎС™16, default 2), and `LP`/`HP`/`BP`/`NO`/`AP` additionally accept a slope in dB/oct as part of the type (`LP 24dB` = order 4, 6 dB per order):
-
-```
-Filter: ON LP Order 4 Fc 100 Hz      # 4th order (24 dB/oct) low-pass
-Filter: ON HP 24dB Fc 30 Hz          # same syntax via slope
-Filter: ON HP Order 3 Fc 30 Hz       # odd orders get a first-order section
-Filter: ON NO Order 8 Fc 60 Hz       # 8th order notch (48 dB/oct)
-Filter: ON BP Order 4 Fc 1000 Hz     # band-pass (even orders)
-Filter: ON LS Order 4 Fc 200 Hz Gain 6 dB   # higher-order shelf, gain split across sections
-Filter: ON LP Order 4 Fc 100 Hz Q 0.8       # explicit Q used for every section
-```
-
-- Orders above 2 are implemented as a cascade of 2nd-order sections (plus a first-order section for odd `LP`/`HP`/`AP` orders).
-- Without an explicit `Q`/`BW`, the sections get **Butterworth Q factors**, keeping `Fc` at the Р В Р вЂ Р Р†РІР‚С™Р’В¬Р Р†Р вЂљРІвЂћСћ3 dB point with a maximally flat passband.
-- With an explicit `Q`, every section uses that Q (steeper, but with ripple). `BW Oct` given together with an order is converted to an equivalent per-section Q.
-- For `BP`/`NO` the order is rounded up to the next even number (they are built from 2nd-order sections only).
-- Gain-type filters (`PK`/`LS`/`HS`) split their gain evenly between the sections, so a 4th-order shelf with `Gain 6 dB` still has a 6 dB shelf.
-
-Example:
-
-```
-Filter  1: ON  LPQ      Fc  10000 Hz  Q  0.400
-Filter  2: ON  PK       Fc     50 Hz  Gain  -3.0 dB  Q 2.5
-```
-
 #### Filter with custom coefficients (IIR)
 
 ```
 Filter: ON IIR Order <m> Coefficients <b0> <b1> ... <bm> <a0> <a1> ... <am>
 ```
 
-Generic IIR filter of order *m* with 2*(m+1) coefficients (transfer function `b0 + b1Р В РІР‚в„ўР вЂ™Р’В·zР В Р вЂ Р В РЎвЂњР вЂ™Р’В»Р В РІР‚в„ўР Р†РІР‚С›РІР‚вЂњ + ... / a0 + a1Р В РІР‚в„ўР вЂ™Р’В·zР В Р вЂ Р В РЎвЂњР вЂ™Р’В»Р В РІР‚в„ўР Р†РІР‚С›РІР‚вЂњ + ...`). Since coefficients are sample-rate dependent, combine with `If` / inline expressions when needed:
+Generic IIR filter of order *m* with 2*(m+1) coefficients (transfer function `b0 + b1·z⁻¹ + ... / a0 + a1·z⁻¹ + ...`). Since coefficients are sample-rate dependent, combine with `If` / inline expressions when needed:
 
 ```
 Filter: ON IIR Order 2 Coefficients 0.0380602 0.0761205 0.0380602 1.2706 -1.84776 0.729402
@@ -213,7 +206,7 @@ Delay: 50.5 ms
 Delay: 480 samples
 ```
 
-Time-aligns channels. Prefer milliseconds Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ the delay stays identical across sample rates.
+Time-aligns channels. Prefer milliseconds — the delay stays identical across sample rates.
 
 #### Copy (channel routing/mixing)
 
@@ -256,14 +249,13 @@ Eval: myGain = -3.5
 Preamp: myGain dB
 ```
 
-
 #### Liveprog (EEL scripts)
 
 ```
 Liveprog: <path to .eel> [param=value ...]
 ```
 
-Runs an [EEL2](https://www.codeproject.com/Articles/1073818/EEL2-Nullsoft-Expression-Evaluator-v) (Liveprog) script inside the processing chain. Scripts are compatible with the [RootlessJamesDSP](https://github.com/thepbone/RootlessJamesDSP) / JamesDSP `Liveprog` effect format: the script header declares parameters (`key:<default><min,max,step>description`), and `@init` / `@sample` sections process audio through the `spl0`, `spl1`, ... variables (one per channel). `srate` contains the sample rate.
+Runs an EEL2 (Liveprog) script inside the processing chain. Scripts are compatible with the [RootlessJamesDSP](https://github.com/thepbone/RootlessJamesDSP) / JamesDSP `Liveprog` effect format.
 
 ```ini
 # run a script with default parameters
@@ -273,22 +265,17 @@ Liveprog: effects/drx10k.eel
 Liveprog: effects/drx10k.eel LP_freq=80 all_gaindB=1.5
 ```
 
-- Paths are resolved relative to the configuration file (absolute paths also work; quote paths containing spaces).
-- Parameter overrides must use the numeric keys declared by the script; values are clamped to the declared ranges by the script editor.
-- Broken scripts (NaN/inf output) fall back to passing the input through per sample.
-- The Configuration Editor shows the script name, description, a parameter dialog (numeric sliders/combos for list parameters) and a Browse button to pick a script from the config directory.
+- Paths are resolved relative to the configuration file (absolute paths also work; quote paths containing spaces)
+- Parameter overrides must use the numeric keys declared by the script; values are clamped to the declared ranges by the script editor
+- The Configuration Editor shows the script name, description, a parameter dialog (numeric sliders/combos for list parameters) and a Browse button to pick a script from the config directory
+
 #### LinkwitzTransform
 
-``` ini
+```ini
 LinkwitzTransform: f0 <F0> Q0 <Q0> fp <Fp> Qp <Qp>
-``` 
+```
 
-A second-order [Linkwitz transform](https://www.linkwitzlab.com/models.htm) (as known from miniDSP / SigmaStudio setups): it equalizes the response of a source system (a driver in its enclosure, characterized by the resonance frequency `f0` and `Q0`, e.g. the closed-box values of Fb/Qtc from VituixCAD or the [ESP Linkwitz transform calculator](https://sound-au.com/linkxfrm.zip)) to that of a target system (`fp`, `qp`), typically to extend the bass response of a closed speaker down to a lower frequency. The coefficients are recomputed for the actual sample rate (bilinear transform with pre-warping at f0), so the response is exact at any rate. The asymptotic boost is 40*log10(f0/fp) dB - watch gain/headroom and driver excursion (combine with a low-cut filter if necessary).
-
-``` ini
-# extend a closed box from 53.6 Hz (Qtc 0.754) down to 30 Hz (Qp 0.8), max. boost ~10.1 dB
-LinkwitzTransform: f0 53.6 Q0 0.754 fp 30 Qp 0.8
-``` 
+See [Key Features](#-linkwitztransform) for a description. Source system = the driver in its enclosure (`f0`/`Q0`, e.g. the closed-box values of Fb/Qtc from VituixCAD or the [ESP Linkwitz transform calculator](https://sound-au.com/linkxfrm.zip)); target system = `fp`/`Qp`.
 
 ### Control commands
 
@@ -345,12 +332,12 @@ LoudnessCorrection: State 1 ReferenceLevel 75 ReferenceOffset 0 Attenuation 1.0 
   SubsonicState 1 SubsonicCutoff 30 SubsonicOrder 3 SubsonicQ 0.8
 ```
 
-- `State` Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ master on/off (the Editor's power toggle)
-- `ReferenceLevel` Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ master volume in dB at which no correction is applied (0 = full volume)
-- `ReferenceOffset` Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ shifts the reference point for targets like -18 dB
-- `Attenuation` Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ scales the correction strength (0Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎС™1)
+- `State` — master on/off (the Editor's power toggle)
+- `ReferenceLevel` — master volume in dB at which no correction is applied (0 = full volume)
+- `ReferenceOffset` — shifts the reference point for targets like -18 dB
+- `Attenuation` — scales the correction strength (0–1)
 
-Behavior: when the current volume is *below* the reference level, a low shelf (bass boost) and a high shelf (treble boost) are applied together with a negative preamp (`-gain`); above the reference level, shelves apply negative gain without preamp. Every parameter is documented in the [table above](#loudnesscorrection-enhancements). All parameters except `State`, `ReferenceLevel`, `ReferenceOffset` are optional.
+Behavior: when the current volume is *below* the reference level, a low shelf (bass boost) and a high shelf (treble boost) are applied together with a negative preamp (`-gain`); above the reference level, shelves apply negative gain without preamp. Every parameter is documented in the [table above](#-loudnesscorrection-with-subsonic-filter). All parameters except `State`, `ReferenceLevel`, `ReferenceOffset` are optional.
 
 The Editor provides a full GUI for this filter (dials for reference level/offset, attenuation, shelf groups and a checkable **Subsonic filter** group) plus a **Calibrate** button that measures the current master volume and suggests a reference level.
 
@@ -359,7 +346,7 @@ The Editor provides a full GUI for this filter (dials for reference level/offset
 Command parameters support inline expressions evaluated by [muparserx](https://github.com/beltoforion/muparserx) (in this fork built with wide strings). Available helpers:
 
 - String operators: `+` (concatenation), comparison operators
-- `regexSearch(string, pattern[, group])`, `regexReplace(string, pattern, replacement)` Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ PCRE-style regex on strings and registry values
+- `regexSearch(string, pattern[, group])`, `regexReplace(string, pattern, replacement)` — PCRE-style regex on strings and registry values
 - `readRegistryString(path, key)`, `readRegistryDWORD(path, key)`
 - Standard math functions; sample-rate-dependent math e.g. `2*sin(pi*100/$sampleRate)`
 
@@ -370,32 +357,55 @@ Command parameters support inline expressions evaluated by [muparserx](https://g
 The Editor (Qt 6) features:
 
 - **Filter chain table** with per-row power toggles, drag & drop reordering, and one row per command line
-- **Parameter GUIs** for all filter types (biquad, convolution, GraphicEQ with point editing, VST with plugin UI, loudness correction with calibration, etc.)
-- **Channel graph** Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ visual routing view for `Copy` commands with per-channel blocks
-- **Analysis panel** Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ per-channel frequency response plot of the whole chain (incl. convolutions), magnitude/phase, with rullers and export
+- **Parameter GUIs** for all filter types (biquad, convolution, GraphicEQ with point editing, VST with plugin UI, loudness correction with calibration, Liveprog with script parameter dialog, etc.)
+- **Channel graph** — visual routing view for `Copy` commands with per-channel blocks
+- **Analysis panel** — per-channel frequency response plot of the whole chain (incl. convolutions), magnitude/phase, with rulers and export
 - **Multiple tabs / configuration files**, `Include`-aware
-- **Instant mode** Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ applies changes to the running audio engine immediately
+- **Instant mode** — applies changes to the running audio engine immediately
 - Auto-discovery of the installed config path, per-device tabs after DeviceSelector setup
+
+## Differences from upstream
+
+| Feature | Upstream 1.4.2 | This Fork |
+|---|---|---|
+| Internal precision | 32-bit float | ✅ 64-bit double pipeline |
+| AVX2 / AVX-512 | ❌ | ✅ engine + all deps (AOCL-FFTW) |
+| ARM64 build | ❌ | ✅ fully native, incl. Qt GUIs |
+| CI + NSIS installers (x64 & ARM64) | ❌ | ✅ GitHub Actions |
+| LoudnessCorrection shelf params | Hardcoded (75 Hz / 10 kHz, fixed slopes/ratios) | ✅ all parameters configurable |
+| Loudness subsonic filter | ❌ | ✅ cutoff / order 1–8 / Q |
+| Filter order | Fixed 2nd order | ✅ `Order 1–16` + dB/oct slope syntax, Butterworth cascade |
+| Liveprog (EEL2 scripts) | ❌ | ✅ JamesDSP-compatible, x64 & ARM64 |
+| LinkwitzTransform | ❌ | ✅ sample-rate-exact, pre-warped |
+| Floating-point model | `fp:fast` | ✅ `fp:precise` |
+| Build scripts for local builds | ❌ | ✅ `build-platform.cmd`, `build-qtapp*.cmd` |
+
+## Downloads
+
+Pre-built installers are available on GitHub Releases:
+
+👉 **[Latest Release](https://github.com/evoeram/equalizerAPO64/releases)**
+
+- `EqualizerAPO-x64-1.4.2.exe` — 64-bit x86 installer
+- `EqualizerAPO-ARM64-1.4.2.exe` — native ARM64 installer
 
 ## Building from source
 
 ### Prerequisites
 
-- Visual Studio 2022 (Build Tools sufficient) with MSVC v143, ATL, and Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ for ARM64 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ the ARM64 build tools + ATL for ARM64
+- Visual Studio 2022 (Build Tools sufficient) with MSVC v143, ATL, and — for ARM64 — the ARM64 build tools + ATL for ARM64
 - Qt 6.x with `qtsvg` (msvc2022_64 kit; for ARM64 the `msvc2022_arm64` kit)
-- NSIS 3.x with the plugins `nsArray`, `NSISpcre`, `AccessControl` (ANSI plugin directory) Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ only needed for building the installers
+- NSIS 3.x with the plugins `nsArray`, `NSISpcre`, `AccessControl` (ANSI plugin directory) — only needed for building the installers
 - CMake (for the dependencies)
 
 ### Dependencies
 
 The projects look up prebuilt dependencies via MSBuild properties / environment variables (defaults point to `F:\Git\...`, override them as shown):
 
-- **muparserx** (build with `USE_WIDE_STRING=ON` and `/MD` Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ mismatched runtime causes LNK2038)
+- **muparserx** (build with `USE_WIDE_STRING=ON` and `/MD` — mismatched runtime causes LNK2038)
 - **libsndfile** (external codecs optional)
-- **FFTW** Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ this fork uses [AOCL-FFTW](https://github.com/thefirekahuna/amd-fftw) builds (AVX2/AVX-512)
+- **FFTW** — this fork uses [AOCL-FFTW](https://github.com/thefirekahuna/amd-fftw) builds (AVX2/AVX-512)
 - **tclap** (header-only)
-
-The EEL2 virtual machine used by the Liveprog filter is vendored into `filters/liveprog/eel2/` (from the [JamesDSPManager](https://github.com/evoeram/JamesDSPManager) `extensions` branch) and needs no external dependency - it is a portable bytecode VM, so Liveprog works on x64 and ARM64 alike.
 
 Per-platform dependency layout used by the scripts in this repo:
 
@@ -414,10 +424,10 @@ Helper scripts (added in this fork) automate local builds:
 | Script | Purpose |
 |---|---|
 | `build-platform.cmd <Win32\|x64\|ARM64> <suffix32\|ARM64\|""> <x86\|x64\|arm64>` | Builds Common, EqualizerAPO.dll, Benchmark, VoicemeeterClient for one platform against the matching deps |
-| `build-qtapp.cmd <Project> <buildDir>` | Builds one of the Qt apps (Editor, DeviceSelector, UpdateChecker) for x64: `lrelease` Р В Р вЂ Р Р†Р вЂљР’В Р Р†Р вЂљРІвЂћСћ `qmake` Р В Р вЂ Р Р†Р вЂљР’В Р Р†Р вЂљРІвЂћСћ `nmake -f Makefile.Release` |
+| `build-qtapp.cmd <Project> <buildDir>` | Builds one of the Qt apps (Editor, DeviceSelector, UpdateChecker) for x64: `lrelease` → `qmake` → `nmake -f Makefile.Release` |
 | `build-qtapp-arm64.cmd <Project> <buildDir>` | Cross-compiles a Qt app for ARM64 from the x64 host: `vcvarsall x64_arm64`, `QT_ARCH=arm64`, host tools (uic/moc/rcc) from the x64 Qt kit via `qt.conf` |
 
-Example Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ full x64 pass:
+Example — full x64 pass:
 
 ```
 build-platform.cmd x64 "" x64
@@ -428,16 +438,16 @@ build-qtapp.cmd UpdateChecker build-UpdateChecker
 
 Notes:
 
-- Output locations follow the upstream convention: `Common` builds to `<platform>\Release`, the other MSBuild projects to `<project>\<platform>\Release`.
-- ARM64 cross-compilation requires host tools to be reachable at the path baked into the generated Makefiles (`C:\Qt\<ver>\bin`); the ARM64 kit's own binaries cannot run on an x64 host.
-- A GitHub Actions pipeline (`.github\workflows`) builds everything and the installers automatically Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ see the upstream fork's CI for the canonical invocation.
+- Output locations follow the upstream convention: `Common` builds to `<platform>\Release`, the other MSBuild projects to `<project>\<platform>\Release`
+- ARM64 cross-compilation requires host tools to be reachable at the path baked into the generated Makefiles (`C:\Qt\<ver>\bin`); the ARM64 kit's own binaries cannot run on an x64 host
+- A GitHub Actions pipeline (`.github\workflows`) builds everything and the installers automatically
 
 ### NSIS installers
 
 `Setup\Setup64.nsi` and `Setup\SetupARM64.nsi` expect all binaries laid out as in CI:
 
-- `<platform>\Release\` Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ `EqualizerAPO.dll`, `Editor.exe`, `DeviceSelector.exe`, `UpdateChecker.exe`, `Benchmark.exe`, `VoicemeeterClient.exe`
-- `lib64\` Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ `libfftw3.dll`, `sndfile.dll`, `Qt6{Core,Gui,Widgets,Network,Svg}.dll` and the `qt\` plugin tree (`iconengines`, `imageformats`, `platforms`, `styles`, `tls`)
+- `<platform>\Release\` — `EqualizerAPO.dll`, `Editor.exe`, `DeviceSelector.exe`, `UpdateChecker.exe`, `Benchmark.exe`, `VoicemeeterClient.exe`
+- `lib64\` — `libfftw3.dll`, `sndfile.dll`, `Qt6{Core,Gui,Widgets,Network,Svg}.dll` and the `qt\` plugin tree (`iconengines`, `imageformats`, `platforms`, `styles`, `tls`)
 
 For the x64 installer use the Qt **x64** kit's runtime DLLs and plugins; for the ARM64 installer rebuild `lib64` from the **ARM64** kit (then restore the x64 set afterwards). Build with:
 
@@ -458,12 +468,25 @@ Runs the configured filter chain on a generated signal and reports load time and
 Benchmark.exe --nopause --length 10
 ```
 
-## Credits and license
+## Credits
 
-- Original **Equalizer APO** by Jonas Thedering (http://sourceforge.net/projects/equalizerapo/) Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ GPL v2 or later
-- **LoudnessCorrection** filter contributed by Alexander Walch
-- Double-precision port founded on [chebum/equalizer-apo-64](https://github.com/chebum/equalizer-apo-64), rebuilt and extended by [TheFireKahuna](https://github.com/TheFireKahuna/equalizerAPO64) (AVX, CI, ARM64)
-- This repository continues that work: LoudnessCorrection parameterization + subsonic filter, build scripts, and local build documentation
-- Dependencies: [muparserx](https://github.com/beltoforion/muparserx), [libsndfile](https://github.com/libsndfile/libsndfile), [FFTW](https://www.fftw.org/) (AOCL build), [tclap](https://sourceforge.net/projects/tclap/), [Qt 6](https://www.qt.io/)
+### Original project
 
-Licensed under the **GNU General Public License v2 or later**, same as upstream.
+- **Equalizer APO** — [Jonas Thedering](http://sourceforge.net/projects/equalizerapo/) (GPLv2 or later)
+
+### Ports & foundations
+
+- **Double-precision port** — [chebum/equalizer-apo-64](https://github.com/chebum/equalizer-apo-64)
+- **AVX, CI, ARM64 work** — [TheFireKahuna/equalizerAPO64](https://github.com/TheFireKahuna/equalizerAPO64)
+- **LoudnessCorrection** filter — Alexander Walch
+- **EEL2 / Liveprog** — vendored from [JamesDSPManager](https://github.com/evoeram/JamesDSPManager) (`extensions` branch), format of [RootlessJamesDSP](https://github.com/thepbone/RootlessJamesDSP) / JamesDSP by James Fung (@james34602)
+
+### Dependencies
+
+[muparserx](https://github.com/beltoforion/muparserx) • [libsndfile](https://github.com/libsndfile/libsndfile) • [FFTW](https://www.fftw.org/) (AOCL build) • [tclap](https://sourceforge.net/projects/tclap/) • [Qt 6](https://www.qt.io/)
+
+## License
+
+Licensed under the **GNU General Public License v2 or later**, same as upstream — see [License.txt](License.txt).
+
+
