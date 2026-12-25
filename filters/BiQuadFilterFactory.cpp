@@ -37,6 +37,7 @@ static wregex regexGain(L"\\s+Gain\\s*([-+0-9.eE]+)\\s*dB");
 static wregex regexQ(L"\\s+Q\\s*([-+0-9.eE]+)");
 static wregex regexBW(L"\\s+BW\\s+Oct\\s*([-+0-9.eE]+)");
 static wregex regexSlope(L"^\\s*([-+0-9.eE]+)\\s*dB");
+static wregex regexOrder(L"\\s+Order\\s*([0-9]+)");
 
 BiQuadFilterFactory::BiQuadFilterFactory()
 {
@@ -95,6 +96,8 @@ vector<IFilter*> BiQuadFilterFactory::createFilter(const wstring& configPath, ws
 				double bandwidthOrQOrS = 0;
 				bool isBandwidthOrS = false;
 				bool isCornerFreq = false;
+				bool qGiven = false;
+				unsigned order = 2;
 				bool error = false;
 
 				found = regex_search(parameters, match, regexFreq);
@@ -136,6 +139,7 @@ vector<IFilter*> BiQuadFilterFactory::createFilter(const wstring& configPath, ws
 				{
 					wstring qString = match.str(1);
 					bandwidthOrQOrS = wcstod(qString.c_str(), NULL);
+					qGiven = true;
 					stream << " and Q " << bandwidthOrQOrS;
 				}
 
@@ -149,6 +153,7 @@ vector<IFilter*> BiQuadFilterFactory::createFilter(const wstring& configPath, ws
 						wstring bwString = match.str(1);
 						bandwidthOrQOrS = wcstod(bwString.c_str(), NULL);
 						isBandwidthOrS = true;
+						qGiven = true;
 						stream << " and bandwidth " << bandwidthOrQOrS << " octaves";
 					}
 				}
@@ -156,15 +161,32 @@ vector<IFilter*> BiQuadFilterFactory::createFilter(const wstring& configPath, ws
 				found = regex_search(parameters, match, regexSlope);
 				if (found)
 				{
-					if (!(type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF))
-						TraceF(L"Ignoring slope for filter of type %s", typeDescription.c_str());
-					else
+					wstring slopeString = match.str(1);
+					double slope = wcstod(slopeString.c_str(), NULL);
+					if (type == BiQuad::LOW_SHELF || type == BiQuad::HIGH_SHELF)
 					{
-						wstring slopeString = match.str(1);
-						bandwidthOrQOrS = wcstod(slopeString.c_str(), NULL);
+						bandwidthOrQOrS = slope;
 						isBandwidthOrS = true;
+						qGiven = true;
 						stream << " and slope " << bandwidthOrQOrS << " dB";
 					}
+					else if (type == BiQuad::LOW_PASS || type == BiQuad::HIGH_PASS || type == BiQuad::BAND_PASS || type == BiQuad::NOTCH || type == BiQuad::ALL_PASS)
+					{
+						// Filter types with an explicit slope in dB/oct (like "LP 24dB") are mapped to the filter order
+						order = (unsigned)max(1, min(16, (int)round(slope / 6.0)));
+						stream << " with slope " << slope << " dB/oct";
+					}
+					else
+						TraceF(L"Ignoring slope for filter of type %s", typeDescription.c_str());
+				}
+
+				found = regex_search(parameters, match, regexOrder);
+				if (found)
+				{
+					wstring orderString = match.str(1);
+					long parsedOrder = wcstol(orderString.c_str(), NULL, 10);
+					order = (unsigned)max(1L, min(16L, parsedOrder));
+					stream << " and order " << order;
 				}
 
 				if (bandwidthOrQOrS == 0)
@@ -202,7 +224,7 @@ vector<IFilter*> BiQuadFilterFactory::createFilter(const wstring& configPath, ws
 					TraceF(L"%s", stream.str().c_str());
 
 					void* mem = MemoryHelper::alloc(sizeof(BiQuadFilter));
-					filter = new(mem) BiQuadFilter(type, gain, freq, bandwidthOrQOrS, isBandwidthOrS, isCornerFreq);
+					filter = new(mem) BiQuadFilter(type, gain, freq, bandwidthOrQOrS, isBandwidthOrS, isCornerFreq, order, qGiven);
 				}
 			}
 			else if (typeString != L"None")

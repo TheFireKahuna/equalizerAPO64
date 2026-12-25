@@ -23,6 +23,7 @@
 
 #include "Editor/IFilterGUI.h"
 #include "filters/loudnessCorrection/VolumeController.h"
+#include "filters/loudnessCorrection/LoudnessCorrectionFilter.h"
 
 namespace Ui {
 class LoudnessCorrectionFilterGUI;
@@ -33,6 +34,7 @@ class LoudnessCorrectionFilterGUI : public IFilterGUI
 	Q_OBJECT
 
 public:
+	explicit LoudnessCorrectionFilterGUI(const LoudnessCorrectionFilter::FilterParameters& parameters);
 	explicit LoudnessCorrectionFilterGUI(double refLevel, double refOffset, double att);
 	~LoudnessCorrectionFilterGUI();
 
@@ -43,6 +45,16 @@ private slots:
 	void on_refOffsetSpinBox_valueChanged(int arg1);
 	void on_attDial_valueChanged(int value);
 	void on_attSpinBox_valueChanged(double arg1);
+	void on_lowFreqSpinBox_valueChanged(double arg1);
+	void on_lowSlopeSpinBox_valueChanged(double arg1);
+	void on_lowRatioSpinBox_valueChanged(double arg1);
+	void on_highFreqSpinBox_valueChanged(double arg1);
+	void on_highSlopeSpinBox_valueChanged(double arg1);
+	void on_highRatioSpinBox_valueChanged(double arg1);
+	void on_subsonicGroupBox_toggled(bool checked);
+	void on_subCutoffSpinBox_valueChanged(double arg1);
+	void on_subOrderSpinBox_valueChanged(int arg1);
+	void on_subQSpinBox_valueChanged(double arg1);
 	void on_calibrateButton_clicked();
 	void updateVolume();
 

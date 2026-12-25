@@ -45,10 +45,14 @@ SOURCES += main.cpp\
 	guis/ChannelFilterGUI.cpp \
 	guis/ChannelFilterGUIFactory.cpp \
 	guis/BiQuadFilterGUI.cpp \
+	guis/IIRFilterGUI.cpp \
+	guis/LinkwitzTransformFilterGUI.cpp \
 	../filters/BiQuad.cpp \
 	../filters/BiQuadFilter.cpp \
 	../filters/BiQuadFilterFactory.cpp \
 	guis/BiQuadFilterGUIFactory.cpp \
+	guis/IIRFilterGUIFactory.cpp \
+	guis/LinkwitzTransformFilterGUIFactory.cpp \
 	guis/CopyFilterGUIFactory.cpp \
 	guis/CopyFilterGUI.cpp \
 	guis/CopyFilterGUIConnectionItem.cpp \
@@ -106,6 +110,8 @@ SOURCES += main.cpp\
 	../filters/IfFilterFactory.cpp \
 	../filters/StageFilterFactory.cpp \
 	../filters/ConvolutionFilterFactory.cpp \
+../filters/liveprog/LiveprogFilter.cpp \
+../filters/liveprog/LiveprogFilterFactory.cpp \
 	../filters/IIRFilter.cpp \
 	../filters/IIRFilterFactory.cpp \
 	../filters/IncludeFilterFactory.cpp \
@@ -134,6 +140,9 @@ SOURCES += main.cpp\
 	../filters/loudnessCorrection/LoudnessCorrectionFilterFactory.cpp \
 	../filters/loudnessCorrection/VolumeController.cpp \
 	guis/LoudnessCorrectionFilterGUIDialog.cpp \
+guis/LiveprogFilterGUI.cpp \
+guis/LiveprogFilterGUIFactory.cpp \
+guis/LiveprogFilterGUIDialog.cpp \
 	helpers/QtSndfileHandle.cpp \
 	widgets/MiddleClickTabWidget.cpp \
 	widgets/MiddleClickTabBar.cpp
@@ -166,10 +175,14 @@ HEADERS  += \
 	guis/ChannelFilterGUI.h \
 	guis/ChannelFilterGUIFactory.h \
 	guis/BiQuadFilterGUI.h \
+	guis/IIRFilterGUI.h \
+	guis/LinkwitzTransformFilterGUI.h \
 	../filters/BiQuad.h \
 	../filters/BiQuadFilter.h \
 	../filters/BiQuadFilterFactory.h \
 	guis/BiQuadFilterGUIFactory.h \
+	guis/IIRFilterGUIFactory.h \
+	guis/LinkwitzTransformFilterGUIFactory.h \
 	guis/CopyFilterGUIFactory.h \
 	guis/CopyFilterGUI.h \
 	guis/CopyFilterGUIConnectionItem.h \
@@ -258,6 +271,10 @@ HEADERS  += \
 	../filters/loudnessCorrection/ParameterArchive.h \
 	../filters/loudnessCorrection/VolumeController.h \
 	guis/LoudnessCorrectionFilterGUIDialog.h \
+guis/LiveprogFilterGUI.h \
+guis/LiveprogFilterGUIFactory.h \
+guis/LiveprogFilterGUIDialog.h \
+../filters/liveprog/LiveprogFilter.h \
 	helpers/QtSndfileHandle.h \
 	widgets/MiddleClickTabWidget.h \
 	widgets/MiddleClickTabBar.h
@@ -282,7 +299,8 @@ FORMS    += \
 	guis/VSTPluginFilterGUI.ui \
 	guis/VSTPluginFilterGUIDialog.ui \
 	guis/LoudnessCorrectionFilterGUI.ui \
-	guis/LoudnessCorrectionFilterGUIDialog.ui
+	guis/LoudnessCorrectionFilterGUIDialog.ui \
+ guis/LiveprogFilterGUI.ui
 
 # Dependency paths with environment variable support and fallbacks
 LIBSNDFILE_INCLUDE = $$(LIBSNDFILE_INCLUDE)
@@ -367,3 +385,4 @@ TRANSLATIONS += translations/Editor_de.ts \
 RC_FILE = Editor.rc
 
 DISTFILES += ../uncrustify.cfg
+

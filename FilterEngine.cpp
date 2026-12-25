@@ -48,11 +48,13 @@
 #include "filters/ChannelFilterFactory.h"
 #include "filters/BiQuadFilterFactory.h"
 #include "filters/IIRFilterFactory.h"
+#include "filters/LinkwitzTransformFilterFactory.h"
 #include "filters/PreampFilterFactory.h"
 #include "filters/DelayFilterFactory.h"
 #include "filters/CopyFilterFactory.h"
 #include "filters/IncludeFilterFactory.h"
 #include "filters/ConvolutionFilterFactory.h"
+#include "filters/liveprog/LiveprogFilterFactory.h"
 #include "filters/GraphicEQFilterFactory.h"
 #include "filters/VSTPluginFilterFactory.h"
 #include "filters/loudnessCorrection/LoudnessCorrectionFilterFactory.h"
@@ -88,6 +90,7 @@ FilterEngine::FilterEngine()
 	factories.push_back(new StageFilterFactory());
 	factories.push_back(new ChannelFilterFactory());
 	factories.push_back(new IIRFilterFactory());
+		factories.push_back(new LinkwitzTransformFilterFactory());
 	factories.push_back(new BiQuadFilterFactory());
 	factories.push_back(new PreampFilterFactory());
 	factories.push_back(new DelayFilterFactory());
@@ -96,6 +99,7 @@ FilterEngine::FilterEngine()
 	factories.push_back(new GraphicEQFilterFactory());
 	factories.push_back(new VSTPluginFilterFactory());
 	factories.push_back(new LoudnessCorrectionFilterFactory());
+	factories.push_back(new LiveprogFilterFactory());
 }
 
 FilterEngine::~FilterEngine()

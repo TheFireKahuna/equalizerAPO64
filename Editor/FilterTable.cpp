@@ -43,6 +43,8 @@
 #include "guis/StageFilterGUIFactory.h"
 #include "guis/PreampFilterGUIFactory.h"
 #include "guis/BiQuadFilterGUIFactory.h"
+#include "guis/IIRFilterGUIFactory.h"
+#include "guis/LinkwitzTransformFilterGUIFactory.h"
 #include "guis/CopyFilterGUIFactory.h"
 #include "guis/DelayFilterGUIFactory.h"
 #include "guis/IncludeFilterGUIFactory.h"
@@ -50,6 +52,7 @@
 #include "guis/ConvolutionFilterGUIFactory.h"
 #include "guis/VSTPluginFilterGUIFactory.h"
 #include "guis/LoudnessCorrectionFilterGUIFactory.h"
+#include "guis/LiveprogFilterGUIFactory.h"
 #include "Editor/helpers/GUIHelper.h"
 #include "helpers/StringHelper.h"
 #include "helpers/LogHelper.h"
@@ -77,12 +80,15 @@ FilterTable::FilterTable(MainWindow* mainWindow, QWidget* parent)
 	factories.append(new StageFilterGUIFactory);
 	factories.append(new PreampFilterGUIFactory);
 	factories.append(new BiQuadFilterGUIFactory);
+	factories.append(new IIRFilterGUIFactory);
+	factories.append(new LinkwitzTransformFilterGUIFactory);
 	factories.append(new DelayFilterGUIFactory);
 	factories.append(new CopyFilterGUIFactory);
 	factories.append(new GraphicEQFilterGUIFactory);
 	factories.append(new ConvolutionFilterGUIFactory);
 	factories.append(new VSTPluginFilterGUIFactory);
 	factories.append(new LoudnessCorrectionFilterGUIFactory);
+	factories.append(new LiveprogFilterGUIFactory);
 
 	QApplication::instance()->installEventFilter(this);
 }
@@ -1078,3 +1084,4 @@ int FilterTable::getSelectedChannelMask() const
 {
 	return selectedChannelMask;
 }
+

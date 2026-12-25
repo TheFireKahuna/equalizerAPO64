@@ -31,7 +31,7 @@
 class BiQuadFilter : public IFilter
 {
 public:
-    BiQuadFilter(BiQuad::Type type, double dbGain, double freq, double bandwidthOrQOrS, bool isBandwidthOrS, bool isCornerFreq);
+    BiQuadFilter(BiQuad::Type type, double dbGain, double freq, double bandwidthOrQOrS, bool isBandwidthOrS, bool isCornerFreq, unsigned order = 2, bool qGiven = true);
     virtual ~BiQuadFilter() = default;
 
     bool getInPlace() override { return true; }
@@ -44,6 +44,7 @@ public:
     double getBandwidthOrQOrS() const;
     bool getIsBandwidthOrS() const;
     bool getIsCornerFreq() const;
+    unsigned getOrder() const;
 
 private:
     BiQuad::Type type;
@@ -52,23 +53,29 @@ private:
     double bandwidthOrQOrS;
     bool isBandwidthOrS;
     bool isCornerFreq;
+    unsigned order;
+    bool qGiven;
 
     size_t channelCount;
+    unsigned sectionCount;
 
-    // Coefficient and state vectors (using unaligned SIMD loads/stores)
+    // Coefficient and state vectors (using unaligned SIMD loads/stores),
+    // laid out per section: index = section * channelCount + channel
     std::vector<double> a0, a1, a2, b1, b2; // Coefficients
     std::vector<double> x1, x2, y1, y2;     // State variables
 
+    void processSections(double** output, double** input, unsigned frameCount);
+
 #if defined(__AVX512F__) && !defined(_M_ARM64)
-    void process_avx512(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels);
+    void process_avx512(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels, size_t base);
 #endif
 #if (defined(__AVX2__) || defined(__AVX512F__)) && !defined(_M_ARM64) // AVX2 is part of AVX
-    void process_avx256(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels);
+    void process_avx256(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels, size_t base);
 #endif
     // Use AVX for the 128-bit FMA path if available, otherwise plain SSE2
 #if !defined(_M_ARM64)
-    void process_sse128(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels);
+    void process_sse128(double** output, double** input, unsigned frameCount, unsigned startChannel, unsigned numChannels, size_t base);
 #endif
-    void process_scalar(double** output, double** input, unsigned frameCount, unsigned startChannel);
+    void process_scalar(double** output, double** input, unsigned frameCount, unsigned startChannel, size_t base);
 };
 #pragma AVRT_VTABLES_END
